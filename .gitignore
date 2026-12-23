@@ -1,0 +1,14 @@
+.gradle/
+build/
+**/build/
+local.properties
+.idea/
+*.iml
+.kotlin/
+node_modules/
+server/.wrangler/
+server/node_modules/
+server/dist/
+.DS_Store
+*.apk
+*.aab

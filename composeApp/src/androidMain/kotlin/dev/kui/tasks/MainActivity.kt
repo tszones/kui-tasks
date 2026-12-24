@@ -1,6 +1,9 @@
 package dev.kui.tasks
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.util.AtomicFile
 import androidx.activity.ComponentActivity
@@ -17,6 +20,29 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent { App() }
+        ReminderScheduler.createChannel(this)
+        requestNotificationPermission()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        TasksWidgetProvider.updateAll(this)
+        ReminderScheduler.reschedule(this)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        TasksWidgetProvider.updateAll(this)
+        ReminderScheduler.reschedule(this)
+    }
+
+    private fun requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        val preferences = getSharedPreferences("notification_permission", Context.MODE_PRIVATE)
+        if (!preferences.getBoolean("requested", false)) {
+            preferences.edit().putBoolean("requested", true).apply()
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 100)
+        }
     }
 }
 

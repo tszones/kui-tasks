@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Kui Tasks</string>
+    <string name="widget_title">Kui Tasks · 今天</string>
+    <string name="widget_description">查看今天未完成和逾期的任务</string>
+    <string name="widget_count">%1$d 项未完成 · %2$d 项逾期</string>
+    <string name="widget_empty">今天没有任务</string>
+    <string name="reminder_channel">任务提醒</string>
+    <string name="reminder_text">Kui Tasks 提醒</string>
+    <string name="shortcut_new_task">新建任务</string>
+    <string name="shortcut_today">今天</string>
+</resources>

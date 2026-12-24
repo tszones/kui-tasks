@@ -136,7 +136,7 @@ internal fun Settings(state: AppState, store: TaskStore, sync: SyncController) {
         item {
             KuiSeparator(Modifier.padding(vertical = 24.dp))
             KuiText("关于", variant = KuiTextVariant.Title)
-            KuiText("Kui Tasks 0.1.0", Modifier.padding(top = 12.dp))
+            KuiText("Kui Tasks 0.1.1", Modifier.padding(top = 12.dp))
             KuiButton({ uri.openUri("https://kui.tszones.com") }, variant = KuiButtonVariant.Link) {
                 KuiButtonText("Kui · kui.tszones.com")
                 KuiIcon(KuiIcons.ExternalLink, null, size = 14.dp)

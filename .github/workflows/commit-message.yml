@@ -1,0 +1,26 @@
+name: Commit message
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  english-only:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check commit messages are English (ASCII) only
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags origin "$BASE_REF"
+          messages_file="$(mktemp)"
+          git log --format=%B "origin/$BASE_REF..HEAD" | LC_ALL=C tr -d '[:space:]' > "$messages_file"
+          if LC_ALL=C grep '[^[:print:]]' "$messages_file" >/dev/null; then
+            printf '%s\n' 'commit-message: commit messages must be English (ASCII) only — non-ASCII characters found.' >&2
+            exit 1
+          fi

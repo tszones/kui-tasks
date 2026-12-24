@@ -124,18 +124,14 @@ Configured resource names:
 | Compatibility date | `2026-12-24` |
 | Wrangler (lockfile) | `4.177.0` |
 
-Cloudflare credentials must be injected into the deployment process as `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Do not commit them or put them in a local env file. This workspace uses Infisical Cloud, project `recallrail-mono`, environment `prod`, root path `/`.
+Cloudflare credentials must be injected into the deployment process as `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (for example from your deployment host's secrets manager or environment variables). Do not commit them or put them in a local env file.
 
-On the authorized deployment host:
+From `server/` on an authorized deployment host with those variables set:
 
 ```sh
-cd /home/shizheng/workspace/github/bun-monorepo-project
-./scripts/infisical-exec.sh --env prod --path / -- bash -c '
-  cd /path/to/kui-tasks/server
-  bun install --frozen-lockfile
-  bunx wrangler d1 migrations apply kui-tasks-db --remote
-  bun run deploy
-'
+bun install --frozen-lockfile
+bunx wrangler d1 migrations apply kui-tasks-db --remote
+bun run deploy
 ```
 
 For a new Cloudflare account, first run `bunx wrangler d1 create kui-tasks-db` with injected credentials, then replace `database_id` in `wrangler.jsonc` with the returned ID. An existing database can be located with `bunx wrangler d1 list --json`. Wrangler creates the custom domain route and DNS binding when deploying; the token must have the relevant Workers, D1, and zone permissions. Use migrations rather than replaying schema changes on an existing database.

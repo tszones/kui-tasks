@@ -44,30 +44,43 @@ adb install -r -t composeApp/build/outputs/apk/debug/composeApp-debug.apk
 adb shell am start -n dev.kui.tasks/.MainActivity
 ```
 
-Android 8.0 / API 26 or newer is required. The [v0.1.0 release](https://github.com/tszones/kui-tasks/releases/tag/v0.1.0) includes `KuiTasks-0.1.0-android-debug.apk`, signed with a development key for sideloading. Device installation policies may require confirmation on the device.
+Android 8.0 / API 26 or newer is required. The [v0.1.1 release](https://github.com/tszones/kui-tasks/releases/tag/v0.1.1) includes `KuiTasks-0.1.1-android-debug.apk`, signed with a development key for sideloading. Device installation policies may require confirmation on the device.
 
 ### Desktop
 
-Run from source:
+Download the installer for your platform from the [v0.1.1 release](https://github.com/tszones/kui-tasks/releases/tag/v0.1.1):
+
+- Linux x64: `KuiTasks-0.1.1-linux-x64.deb`
+- Windows x64: `KuiTasks-0.1.1-windows-x64.msi`
+- macOS x64 (Intel): `KuiTasks-0.1.1-macos-x64.dmg`
+- macOS arm64 (Apple silicon): `KuiTasks-0.1.1-macos-arm64.dmg`
+
+The installers bundle a Java 17 runtime, so Java does not need to be installed separately.
+
+- Linux: `sudo apt install ./KuiTasks-0.1.1-linux-x64.deb` (or `sudo dpkg -i KuiTasks-0.1.1-linux-x64.deb`), then launch KuiTasks from the applications menu.
+- Windows: double-click the `.msi` and launch KuiTasks from the Start menu.
+- macOS: open the `.dmg`, drag KuiTasks to Applications, and launch it.
+
+The v0.1.1 installers are **unsigned and not notarized**:
+
+- **macOS:** Gatekeeper blocks the first launch. Right-click the app and choose **Open**, or allow it under System Settings → Privacy & Security → Open Anyway. If the app still cannot start, remove the quarantine flag: `xattr -dr com.apple.quarantine /Applications/KuiTasks.app`.
+- **Windows:** SmartScreen may show "Windows protected your PC". Choose **More info** → **Run anyway**. The MSI installs per user and does not require administrator rights.
+- **Linux:** the `.deb` is not signed by a repository. `apt install` may ask for confirmation; after a plain `dpkg -i`, run `sudo apt-get -f install` if dependencies are missing.
+
+Alternatively, run the app from source:
 
 ```sh
 ./gradlew :composeApp:run
 ```
 
-Or download `KuiTasks-0.1.0-linux-x64.jar` from the [release](https://github.com/tszones/kui-tasks/releases/tag/v0.1.0) and run it with Java 17 or newer:
+GitHub Actions builds the desktop installers and the Android debug APK (`.github/workflows/release.yml`); releases publish only those native installers and the APK. Build the installer for your current OS with:
 
 ```sh
-java -jar KuiTasks-0.1.0-linux-x64.jar
+./gradlew :composeApp:packageDistributionForCurrentOS
+# composeApp/build/compose/binaries/main/{deb,msi,dmg}/
 ```
 
-The Linux x64 JAR includes application dependencies and native libraries; Java must be installed separately. Build the desktop JAR for your current OS with:
-
-```sh
-./gradlew :composeApp:packageUberJarForCurrentOS
-# composeApp/build/compose/jars/
-```
-
-Linux x64 was tested for this release. Other desktop operating systems and iOS have not been validated.
+Linux x64 was interactively validated for this release: the `.deb` was inspected, extracted, and its launcher and the jpackage app image were started under Xvfb, including the custom Kui title bar, `F11` maximize, and `Ctrl+Q` quit. The Windows and macOS installers are built by CI only and have not been installed or interactively validated; iOS has not been validated. See [desktop package validation](docs/VALIDATION.md#v011-desktop-package-validation).
 
 ### Sync
 

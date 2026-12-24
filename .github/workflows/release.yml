@@ -1,0 +1,196 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to upload the artifacts to (for example v0.1.1). Leave empty to only upload workflow artifacts.
+        type: string
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    name: Desktop ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-x64, os: ubuntu-latest }
+          - { name: windows-x64, os: windows-latest }
+          # macOS sets the CPU architecture, so each DMG needs a matching runner.
+          # macos-15 is arm64; macos-26-intel is the x86_64 (Intel) fallback label.
+          # If a label is retired, pick another arm64 / x86_64 macOS runner here.
+          - { name: macos-x64, os: macos-26-intel }
+          - { name: macos-arm64, os: macos-15 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check runner architecture
+        run: |
+          echo "Runner architecture: $(uname -m)"
+          case "${{ matrix.name }}" in
+            macos-arm64) test "$(uname -m)" = arm64 ;;
+            macos-x64) test "$(uname -m)" = x86_64 ;;
+          esac
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Install Linux packaging tools
+        if: runner.os == 'Linux'
+        run: |
+          missing=()
+          command -v dpkg-deb >/dev/null || missing+=(dpkg-dev)
+          command -v fakeroot >/dev/null || missing+=(fakeroot)
+          if [ "${#missing[@]}" -gt 0 ]; then
+            sudo apt-get update
+            sudo apt-get install -y "${missing[@]}"
+          fi
+      - name: Ensure WiX Toolset for Windows MSI
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $candle = Get-Command candle.exe -ErrorAction SilentlyContinue
+          if (-not $candle) {
+            choco install wixtoolset -y --no-progress
+            $candle = Get-Command candle.exe -ErrorAction SilentlyContinue
+          }
+          $wixBin = $null
+          if ($candle) {
+            $wixBin = Split-Path -Parent $candle.Source
+          } else {
+            $wix = Get-ChildItem 'C:\Program Files (x86)\WiX Toolset*' -Directory -ErrorAction SilentlyContinue |
+              Sort-Object Name -Descending | Select-Object -First 1
+            if ($wix) {
+              $candidate = Join-Path $wix.FullName 'bin'
+              if (Test-Path (Join-Path $candidate 'candle.exe')) { $wixBin = $candidate }
+            }
+          }
+          if (-not $wixBin) {
+            throw 'WiX Toolset (candle.exe) is not available for jpackage MSI packaging'
+          }
+          $wixBin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          "WIX_PATH=$wixBin" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Output "Using WiX Toolset at $wixBin"
+      - name: Build native desktop installer
+        run: ./gradlew :composeApp:packageDistributionForCurrentOS --no-daemon
+      - name: Collect desktop artifacts
+        run: |
+          mkdir -p dist
+          VERSION=$(sed -n 's/^val appVersion *= *"\([^"]*\)".*/\1/p' composeApp/build.gradle.kts | head -n 1)
+          test -n "$VERSION"
+          case "${{ matrix.name }}" in
+            linux-x64) ext=deb ;;
+            windows-x64) ext=msi ;;
+            macos-x64|macos-arm64) ext=dmg ;;
+            *) echo "Unknown desktop target: ${{ matrix.name }}" >&2; exit 1 ;;
+          esac
+          installer=$(find composeApp/build/compose/binaries/main -type f -name "*.${ext}" | LC_ALL=C sort | head -n 1)
+          test -n "$installer"
+          echo "Found native installer: $installer"
+          cp "$installer" "dist/KuiTasks-${VERSION}-${{ matrix.name }}.${ext}"
+          ls -l dist
+          ! ls dist/*.jar >/dev/null 2>&1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+
+  android:
+    name: Android debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Ensure Android SDK platform 35
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "Android SDK: $SDK_ROOT"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [ -x "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null || true
+            if [ ! -d "$SDK_ROOT/platforms/android-35" ]; then
+              "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0"
+            fi
+          fi
+      - name: Build debug APK
+        run: ./gradlew :composeApp:assembleDebug --no-daemon
+      - name: Collect APK
+        run: |
+          ls composeApp/build/outputs/apk/debug/composeApp-debug.apk
+          VERSION=$(sed -n 's/^val appVersion *= *"\([^"]*\)".*/\1/p' composeApp/build.gradle.kts | head -n 1)
+          test -n "$VERSION"
+          mkdir -p dist
+          cp composeApp/build/outputs/apk/debug/composeApp-debug.apk "dist/KuiTasks-${VERSION}-android-debug.apk"
+          ls -l dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: dist/*.apk
+          if-no-files-found: error
+
+  release:
+    name: Publish release assets
+    needs: [desktop, android]
+    if: ${{ !cancelled() && !failure() && (github.event_name == 'push' || inputs.tag != '') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create checksums
+        run: |
+          ls -l dist
+          cd dist
+          sha256sum * > SHA256SUMS
+          cat SHA256SUMS
+      - name: Upload to GitHub release
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          test -n "$TAG"
+          NOTES="docs/release-notes/${TAG}.md"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            if [ -f "$NOTES" ]; then
+              gh release create "$TAG" --title "Kui Tasks ${TAG#v}" --notes-file "$NOTES"
+            else
+              gh release create "$TAG" --title "Kui Tasks ${TAG#v}" --generate-notes
+            fi
+          elif [ -f "$NOTES" ]; then
+            gh release edit "$TAG" --title "Kui Tasks ${TAG#v}" --notes-file "$NOTES"
+          fi
+          # Releases ship only native installers and the Android APK; drop any
+          # desktop JAR assets left on the release by earlier workflow versions.
+          gh release view "$TAG" --json assets --jq '.assets[].name' | { grep '\.jar$' || true; } | while read -r name; do
+            gh release delete-asset "$TAG" "$name" --yes
+          done
+          gh release upload "$TAG" dist/* --clobber
+          gh release view "$TAG" --json assets --jq '.assets[] | [.name, .size] | @tsv'

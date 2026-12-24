@@ -1,17 +1,103 @@
 # Kui Tasks
 
-A cross-platform to-do & list app built with [Kui](https://kui.tszones.com) (Kotlin Multiplatform + Compose Multiplatform).
+An offline-first task and list app for Android and desktop, built with [Kui](https://kui.tszones.com), Kotlin Multiplatform, and Compose Multiplatform.
 
-Android first. The local task list runs on Android and desktop. The sync client is available for integration.
+Plan today, organize projects, and bring your tasks to another device with a sync code. Your tasks stay on the device and remain available without a network connection. The current interface is in Chinese.
 
-## Run locally
+- **Today and next 7 days:** dated tasks, overdue work, and a monthly calendar.
+- **Lists and task details:** custom lists, notes, subtasks, four priority levels, tags, search, and completed tasks.
+- **Quick add:** Chinese date/time parsing, priorities, tags, and list hints. Try `明天 9:00 交房租 !高 #家 @生活`.
+- **Sync codes:** create a code in Settings and enter it on another device. Automatic uploads after edits and manual sync use the hosted backend at [tasks.tszones.com](https://tasks.tszones.com).
+- **Themes:** system, light, and dark appearance.
+- **Android integration:** a home-screen widget, reminder notifications, and launcher shortcuts. Reminder dates can be edited in task details.
+- **Desktop window:** a custom Kui title bar, sidebar, resizable window, saved window geometry, `F11` to maximize/restore, and `Ctrl+Q` to quit.
 
-Use JDK 17 and Android SDK 35. Set `ANDROID_HOME` or set `sdk.dir` in an untracked `local.properties` file.
+## Screenshots
+
+Actual Linux desktop captures from the release acceptance run:
+
+![Today view](docs/screenshots/desktop-today.png)
+
+| Task details and subtasks | Calendar |
+| --- | --- |
+| ![Task details](docs/screenshots/desktop-task-details.png) | ![Calendar](docs/screenshots/desktop-calendar.png) |
+
+| Dark appearance and settings | Android (API 35 emulator) |
+| --- | --- |
+| ![Settings in dark mode](docs/screenshots/desktop-settings-dark.png) | ![Android tasks](docs/screenshots/android-today.png) |
+
+Android on a Huawei MatePad (real device):
+
+| Upcoming | Task details |
+| --- | --- |
+| ![Tablet upcoming](docs/screenshots/android-tablet-upcoming.png) | ![Tablet task details](docs/screenshots/android-tablet-task-details.png) |
+
+## Quick start
+
+Use **JDK 17** and, for Android builds, **Android SDK Platform 35**. Set `ANDROID_HOME` or put `sdk.dir=/path/to/Android/Sdk` in an untracked `local.properties` file. The Gradle wrapper is included.
+
+### Android
 
 ```sh
 ./gradlew :composeApp:assembleDebug
-./gradlew :composeApp:desktopTest
+adb install -r -t composeApp/build/outputs/apk/debug/composeApp-debug.apk
+adb shell am start -n dev.kui.tasks/.MainActivity
+```
+
+Android 8.0 / API 26 or newer is required. The [v0.1.0 release](https://github.com/tszones/kui-tasks/releases/tag/v0.1.0) includes `KuiTasks-0.1.0-android-debug.apk`, signed with a development key for sideloading. Device installation policies may require confirmation on the device.
+
+### Desktop
+
+Run from source:
+
+```sh
 ./gradlew :composeApp:run
 ```
 
-The APK is at `composeApp/build/outputs/apk/debug/composeApp-debug.apk`. See [architecture and sync protocol](docs/architecture.md) for the shared API and storage format.
+Or download `KuiTasks-0.1.0-linux-x64.jar` from the [release](https://github.com/tszones/kui-tasks/releases/tag/v0.1.0) and run it with Java 17 or newer:
+
+```sh
+java -jar KuiTasks-0.1.0-linux-x64.jar
+```
+
+The Linux x64 JAR includes application dependencies and native libraries; Java must be installed separately. Build the desktop JAR for your current OS with:
+
+```sh
+./gradlew :composeApp:packageUberJarForCurrentOS
+# composeApp/build/compose/jars/
+```
+
+Linux x64 was tested for this release. Other desktop operating systems and iOS have not been validated.
+
+### Sync
+
+Open Settings (`设置`) on the first device and choose Create sync code (`创建同步码`). Enter the same code on the second device and choose Bind (`绑定`). Binding merges local tasks with the account. A bound app syncs on startup and uploads changes after a short delay; use Sync now (`立即同步`) to fetch changes on an already open second device.
+
+The default API is **https://tasks.tszones.com**. A code grants access to its tasks, so keep it private; code recovery and rotation are not available in this release. Desktop state, including the code, is stored in `~/.kui-tasks/state.json`.
+
+For local backend development and Cloudflare Worker + D1 deployment, see [server/README.md](server/README.md).
+
+## Architecture and validation
+
+The shared Kotlin module contains the task store, date parser, sync client, and Kui interface. Android provides local storage, reminders, and widgets; desktop provides atomic file storage and the window shell. The backend is a Cloudflare Worker with D1 storage and timestamp-based conflict resolution.
+
+- [Architecture, persistence, and sync protocol](docs/architecture.md)
+- [UI behavior](docs/ui.md)
+- [Release acceptance results and limitations](docs/VALIDATION.md)
+- [Backend deployment and validation](server/VALIDATION.md)
+
+Reproduce the clean Android build and shared/JVM tests:
+
+```sh
+./gradlew clean :composeApp:assembleDebug :composeApp:desktopTest
+```
+
+The release run passed **41 client tests** and **17 production API checks**, plus interactive Linux desktop, API 35 Android emulator, and Huawei MatePad hardware checks (quick-add parsing, completion, task details). Launcher widget placement and vendor-specific notification delivery were not exercised on the tablet. Repeat rules are stored but do not generate recurring tasks, desktop reminders do not emit OS notifications, and share-to-app import is not implemented.
+
+## Built with Kui
+
+[Kui](https://kui.tszones.com) supplies the Compose components and visual system. Components are checked into the repository and tracked in `.kui/`; see [Kui's license](docs/licenses/kui.txt) and [icon license](docs/licenses/lucide.txt).
+
+## License
+
+[MIT](LICENSE).

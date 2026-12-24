@@ -151,7 +151,7 @@ internal fun ListEditor(list: TaskList?, store: TaskStore, onDismiss: () -> Unit
         KuiDialogHeader { KuiDialogTitle(if (list == null) "新建清单" else "编辑清单") }
         KuiDialogContent {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                KuiInput(name, { name = it }, Modifier.fillMaxWidth(), placeholder = "清单名称")
+                KuiInput(name, { name = it }, Modifier.fillMaxWidth().trackTextFocus(), placeholder = "清单名称")
                 KuiLabel("颜色")
                 FlowRow {
                     for ((value, label) in palette) {

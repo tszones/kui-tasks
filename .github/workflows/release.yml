@@ -160,6 +160,9 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           path: dist
@@ -182,6 +185,8 @@ jobs:
             else
               gh release create "$TAG" --title "Kui Tasks ${TAG#v}" --generate-notes
             fi
+          elif [ -f "$NOTES" ]; then
+            gh release edit "$TAG" --title "Kui Tasks ${TAG#v}" --notes-file "$NOTES"
           fi
           gh release upload "$TAG" dist/* --clobber
           gh release view "$TAG" --json assets --jq '.assets[] | [.name, .size] | @tsv'

@@ -20,7 +20,8 @@ import dev.kui.ui.components.text.KuiText
 import dev.kui.ui.components.text.KuiTextVariant
 import dev.kui.ui.components.timepicker.KuiTime
 import dev.kui.ui.components.timepicker.format
-import dev.kui.ui.theme.LocalKuiColors
+import dev.kui.ui.components.surface.KuiSurface
+import dev.kui.ui.theme.*
 import kotlinx.datetime.*
 import kotlin.time.Instant
 
@@ -57,42 +58,53 @@ internal fun KuiDate.label() = chineseLocale.format(this, "MMMMd'日'  EEEE")
 internal fun Long.hhmm() = chineseLocale.format(time())
 
 @Composable
-internal fun MonthGrid(today: KuiDate, selected: KuiDate, marked: Set<KuiDate>, select: (KuiDate) -> Unit) {
+internal fun MonthGrid(today: KuiDate, selected: KuiDate, marked: Set<KuiDate>, overdue: Set<KuiDate>, wide: Boolean, select: (KuiDate) -> Unit) {
     val colors = LocalKuiColors.current
     val month = selected.yearMonth
     val offset = selected.copy(day = 1).weekday.ordinal
-    Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            KuiText(chineseLocale.format(month), Modifier.weight(1f), KuiTextVariant.Title)
-            Action("上个月", KuiIcons.ChevronLeft) { select(selected.plusMonths(-1)) }
-            KuiButton({ select(today) }, variant = KuiButtonVariant.Ghost) { KuiButtonText("今天") }
-            Action("下个月", KuiIcons.ChevronRight) { select(selected.plusMonths(1)) }
-        }
-        Row {
-            for (name in chineseLocale.weekdayTitles) {
-                Box(Modifier.weight(1f).height(32.dp), Alignment.Center) { Hint(name) }
+    val spacing = LocalKuiSpacing.current
+    KuiSurface(Modifier.widthIn(max = if (wide) 560.dp else 520.dp).fillMaxWidth().padding(bottom = spacing.lg)) {
+        Column(Modifier.padding(spacing.md)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    Hint("${month.year} 年")
+                    KuiText("${month.month} 月", variant = KuiTextVariant.Title)
+                }
+                Action("上个月", KuiIcons.ChevronLeft) { select(selected.plusMonths(-1)) }
+                KuiButton({ select(today) }, variant = KuiButtonVariant.Ghost) { KuiButtonText("今天") }
+                Action("下个月", KuiIcons.ChevronRight) { select(selected.plusMonths(1)) }
             }
-        }
-        for (week in 0 until (offset + month.length + 6) / 7) {
             Row {
-                for (column in 0..6) {
-                    val day = week * 7 + column - offset + 1
-                    val date = KuiDate.orNull(month.year, month.month, day)
-                    if (date == null) {
-                        Spacer(Modifier.weight(1f))
-                        continue
-                    }
-                    val active = selected == date
-                    val ink = if (active) colors.primaryForeground else colors.foreground
-                    val shape = RoundedCornerShape(8.dp)
-                    Box(Modifier.weight(1f).height(44.dp).selectable(active) { select(date) }.semantics {
-                        contentDescription = date.label() + if (date in marked) "，有任务" else ""
-                    }, Alignment.Center) {
-                        Box(Modifier.size(40.dp).background(if (active) colors.primary else Color.Transparent, shape)
-                            .border(1.dp, if (date == today) colors.foreground else Color.Transparent, shape), Alignment.Center) {
-                            KuiText(day.toString(), color = ink)
-                            if (date in marked) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp)
-                                .size(4.dp).background(ink, CircleShape))
+                for (name in chineseLocale.weekdayTitles) {
+                    Box(Modifier.weight(1f).height(28.dp), Alignment.Center) { Hint(name) }
+                }
+            }
+            for (week in 0 until (offset + month.length + 6) / 7) {
+                Row {
+                    for (column in 0..6) {
+                        val day = week * 7 + column - offset + 1
+                        val date = KuiDate.orNull(month.year, month.month, day)
+                        if (date == null) {
+                            Spacer(Modifier.weight(1f))
+                            continue
+                        }
+                        val active = selected == date
+                        val ink = when {
+                            active -> colors.primaryForeground
+                            date in overdue -> colors.destructive
+                            else -> colors.foreground
+                        }
+                        val shape = RoundedCornerShape(LocalKuiRadius.current.md)
+                        Box(Modifier.weight(1f).height(44.dp).selectable(active) { select(date) }.semantics {
+                            contentDescription = date.label() + (if (date == today) "，今天" else "") +
+                                (if (date in marked) "，有任务" else "") + (if (date in overdue) "，有逾期任务" else "")
+                        }, Alignment.Center) {
+                            Box(Modifier.size(40.dp).background(if (active) colors.primary else Color.Transparent, shape)
+                                .border(1.dp, if (date == today && !active) colors.foreground else Color.Transparent, shape), Alignment.Center) {
+                                KuiText(day.toString(), color = ink)
+                                if (date in marked) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp)
+                                    .size(4.dp).background(ink, CircleShape))
+                            }
                         }
                     }
                 }

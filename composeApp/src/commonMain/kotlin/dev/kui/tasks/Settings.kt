@@ -16,7 +16,7 @@ import dev.kui.ui.components.switch.KuiSwitch
 import dev.kui.ui.components.text.KuiText
 import dev.kui.ui.components.toast.LocalKuiToaster
 import dev.kui.ui.components.text.KuiTextVariant
-import dev.kui.ui.theme.LocalKuiColors
+import dev.kui.ui.theme.*
 import io.ktor.client.plugins.ResponseException
 import kotlinx.coroutines.*
 
@@ -102,22 +102,24 @@ internal fun Settings(
     val uri = LocalUriHandler.current
     val toaster = LocalKuiToaster.current
     var key by remember { mutableStateOf("") }
+    val spacing = LocalKuiSpacing.current
     ScrollingList {
         item {
-            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                KuiText("主题模式", Modifier.weight(1f), KuiTextVariant.Label)
-                KuiSelect(state.themeMode, { store.setTheme(it, state.themeAccent) }, Modifier.width(160.dp)) {
-                    item("system", "跟随系统")
-                    item("light", "浅色")
-                    item("dark", "深色")
+            FormSection("外观", "选择适合此刻的明暗。") {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing.sm)) {
+                    for ((value, label) in listOf("system" to "跟随系统", "light" to "浅色", "dark" to "深色")) {
+                        KuiButton({ store.setTheme(value, state.themeAccent) }, Modifier.weight(1f),
+                            variant = if (state.themeMode == value) KuiButtonVariant.Default else KuiButtonVariant.Outline) {
+                            KuiButtonText(label)
+                        }
+                    }
                 }
             }
-            KuiSeparator(Modifier.padding(vertical = 16.dp))
+            Spacer(Modifier.height(spacing.xl))
         }
         if (desktop != null) {
             item {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    KuiText("桌面", variant = KuiTextVariant.Title)
+                FormSection("桌面", "快捷操作、提醒与本地备份。") {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             KuiText("关闭窗口时最小化到托盘", variant = KuiTextVariant.Label)
@@ -163,18 +165,19 @@ internal fun Settings(
                         }
                     }
                 }
-                KuiSeparator(Modifier.padding(vertical = 16.dp))
+                Spacer(Modifier.height(spacing.xl))
             }
         }
         item {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                KuiText("同步", variant = KuiTextVariant.Title)
-                Hint("另一台设备输入同一同步码即可同步。请妥善保管同步码。")
-                KuiText("当前同步码", variant = KuiTextVariant.Label)
-                SelectionContainer { KuiText(state.syncKey ?: "未绑定") }
+            FormSection("多设备同步", "任务始终保存在本机，离线也能使用。") {
+                Column(verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                    KuiText(if (state.syncKey == null) "尚未连接其他设备" else "当前同步码", variant = KuiTextVariant.Label)
+                    if (state.syncKey != null) SelectionContainer { KuiText(state.syncKey) }
+                    Hint("在另一台设备输入相同的同步码，即可合并任务。请妥善保管同步码。")
+                }
                 if (state.syncKey == null) {
                     KuiButton({ sync.sync(create = true) }, loading = sync.busy, loadingDescription = "创建中") {
-                        KuiButtonText("创建同步码")
+                        KuiButtonText("为这台设备创建同步码")
                     }
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -184,17 +187,17 @@ internal fun Settings(
                     Hint("更换同步码会将本地任务与新账号合并。")
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    KuiInput(key, { key = it }, Modifier.weight(1f).trackTextFocus(), placeholder = "输入同步码绑定")
+                    KuiInput(key, { key = it }, Modifier.weight(1f).trackTextFocus(), placeholder = "已有同步码？在此输入")
                     KuiButton({ store.setSyncKey(key); key = "" }, enabled = !sync.busy && key.isNotBlank() && key.trim() != state.syncKey,
-                        variant = KuiButtonVariant.Outline) { KuiButtonText("绑定") }
+                        variant = KuiButtonVariant.Outline) { KuiButtonText("连接") }
                 }
                 sync.error?.let { KuiText(it, color = LocalKuiColors.current.destructive) }
             }
         }
         item {
-            KuiSeparator(Modifier.padding(vertical = 24.dp))
+            Spacer(Modifier.height(spacing.xl))
             KuiText("关于", variant = KuiTextVariant.Title)
-            KuiText("Kui Tasks 0.1.1", Modifier.padding(top = 12.dp))
+            KuiText("Kui Tasks 0.2.0", Modifier.padding(top = spacing.md))
             KuiButton({ uri.openUri("https://kui.tszones.com") }, variant = KuiButtonVariant.Link) {
                 KuiButtonText("Kui · kui.tszones.com")
                 KuiIcon(KuiIcons.ExternalLink, null, size = 14.dp)

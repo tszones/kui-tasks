@@ -8,7 +8,7 @@ plugins {
     alias(libs.plugins.compose.multiplatform)
 }
 
-val appVersion = "0.1.1"
+val appVersion = "0.2.0"
 
 version = appVersion
 
@@ -47,7 +47,7 @@ android {
         applicationId = "dev.kui.tasks"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
+        versionCode = 2
         versionName = appVersion
     }
     compileOptions {
@@ -80,9 +80,9 @@ compose.desktop {
             )
             macOS {
                 // Compose validates the macOS bundle version as MAJOR[.MINOR][.PATCH] with MAJOR > 0,
-                // so the 0.1.1 release uses a valid 1.0.1 bundle version on macOS.
-                packageVersion = "1.0.1"
-                packageBuildVersion = "1.0.1"
+                // so the 0.2.0 release uses a valid, increasing 1.2.0 bundle version on macOS.
+                packageVersion = "1.2.0"
+                packageBuildVersion = "1.2.0"
                 bundleID = "dev.kui.tasks"
                 minimumSystemVersion = "11.0"
                 dockName = "Kui Tasks"

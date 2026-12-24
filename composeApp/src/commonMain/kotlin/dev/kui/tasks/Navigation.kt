@@ -27,7 +27,8 @@ import dev.kui.ui.components.label.KuiLabel
 import dev.kui.ui.components.menu.KuiMenuItem
 import dev.kui.ui.components.separator.KuiSeparator
 import dev.kui.ui.components.text.*
-import dev.kui.ui.theme.LocalKuiColors
+import dev.kui.ui.components.surface.KuiSurface
+import dev.kui.ui.theme.*
 
 private val icons = linkedMapOf(
     "list" to KuiIcons.List, "star" to KuiIcons.Star, "flag" to KuiIcons.Flag,
@@ -46,9 +47,10 @@ internal fun Navigation(
 ) {
     val colors = LocalKuiColors.current
     val counts = remember(state.tasks) { state.tasks.filterNot { it.deleted || it.completed }.groupingBy { it.listId }.eachCount() }
-    val panel = if (sidebar) Modifier.width(212.dp).background(colors.muted.copy(alpha = .45f)).padding(12.dp) else Modifier
+    val spacing = LocalKuiSpacing.current
+    val panel = if (sidebar) Modifier.width(228.dp).background(colors.muted.copy(alpha = .4f)).padding(spacing.md) else Modifier
     Column(panel.fillMaxHeight()) {
-        if (sidebar) Row(Modifier.height(60.dp).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically,
+        if (sidebar) Row(Modifier.height(72.dp).padding(start = spacing.md), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(Modifier.size(28.dp).background(colors.primary, RoundedCornerShape(7.dp)), Alignment.Center) {
                 KuiIcon(KuiIcons.ListChecks, null, color = colors.primaryForeground)
@@ -73,13 +75,27 @@ internal fun Navigation(
                     }
                 }
             }
-            items(state.visibleLists(), key = { it.id }) { list ->
+            if (!sidebar) item { Hint("按清单整理，让每件事各得其所。", Modifier.padding(bottom = spacing.xl)) }
+            if (sidebar) items(state.visibleLists(), key = { it.id }) { list ->
                 NavItem(list.name, icons[list.icon] ?: KuiIcons.List, selected?.id == list.id, counts[list.id] ?: 0, list.color.tint()) {
                     navigate(Page.Lists, list.id)
                 }
+            } else items(state.visibleLists().chunked(2), key = { it.first().id }) { pair ->
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    if (maxWidth >= 700.dp) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(spacing.lg)) {
+                            for (list in pair) Box(Modifier.weight(1f)) {
+                                ListCard(list, counts[list.id] ?: 0) { navigate(Page.Lists, list.id) }
+                            }
+                            if (pair.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    } else Column {
+                        for (list in pair) ListCard(list, counts[list.id] ?: 0) { navigate(Page.Lists, list.id) }
+                    }
+                }
             }
             if (!sidebar) item {
-                KuiSeparator(Modifier.padding(vertical = 12.dp))
+                KuiSeparator(Modifier.padding(vertical = spacing.lg))
                 NavItem("已完成", Page.Completed.icon) { navigate(Page.Completed, null) }
                 NavItem("设置", Page.Settings.icon) { navigate(Page.Settings, null) }
             }
@@ -92,17 +108,37 @@ internal fun Navigation(
 }
 
 @Composable
+private fun ListCard(list: TaskList, count: Int, open: () -> Unit) {
+    val spacing = LocalKuiSpacing.current
+    val colors = LocalKuiColors.current
+    KuiSurface(Modifier.fillMaxWidth().padding(bottom = spacing.md)) {
+        Row(Modifier.fillMaxWidth().clickable(onClick = open).padding(spacing.lg),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(spacing.lg)) {
+            KuiSurface(color = colors.muted, border = null) {
+                Box(Modifier.size(44.dp), Alignment.Center) {
+                    KuiIcon(icons[list.icon] ?: KuiIcons.List, null, color = list.color.tint())
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.xs)) {
+                KuiText(list.name, variant = KuiTextVariant.Label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Hint(if (count == 0) "暂无待办" else "$count 项待办")
+            }
+            KuiIcon(KuiIcons.ChevronRight, null, size = 16.dp, color = colors.mutedForeground)
+        }
+    }
+}
+
+@Composable
 private fun NavItem(title: String, icon: ImageVector, selected: Boolean = false, count: Int? = null,
                     tint: Color? = null, onClick: () -> Unit) {
     val colors = LocalKuiColors.current
-    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(7.dp))
-        .background(if (selected) colors.border.copy(alpha = .65f) else Color.Transparent)
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(LocalKuiRadius.current.md))
+        .background(if (selected) colors.accent else Color.Transparent)
         .clickable(onClick = onClick).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        KuiIcon(icon, null, size = 18.dp, color = if (selected) colors.foreground else colors.mutedForeground)
+        KuiIcon(icon, null, size = 18.dp, color = tint ?: if (selected) colors.foreground else colors.mutedForeground)
         KuiText(title, Modifier.weight(1f), if (selected) KuiTextVariant.Label else KuiTextVariant.Body,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (tint != null) Box(Modifier.size(7.dp).background(tint, CircleShape))
         if (count != null) Hint(count.toString())
     }
 }
@@ -112,14 +148,26 @@ internal fun PageHeader(
     page: Page, list: TaskList?, now: Long, wide: Boolean, back: Page, navigate: (Page, String?) -> Unit,
     create: () -> Unit, edit: () -> Unit, store: TaskStore,
 ) {
-    Row(Modifier.fillMaxWidth().padding(top = if (wide) 24.dp else 12.dp, bottom = 12.dp).heightIn(min = 44.dp),
+    val spacing = LocalKuiSpacing.current
+    Row(Modifier.fillMaxWidth().padding(top = if (wide) spacing.xxl else spacing.lg, bottom = spacing.lg).heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (!wide && (list != null || page == Page.Completed || page == Page.Settings)) {
             Action("返回${back.label}", KuiIcons.ArrowLeft) { navigate(back, null) }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            KuiText(list?.name ?: page.label, variant = KuiTextVariant.Heading, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (page == Page.Today) Hint(now.day().label())
+            KuiText(list?.name ?: page.label, variant = if (wide || page == Page.Calendar) KuiTextVariant.Heading else KuiTextVariant.Display,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val caption = when (page) {
+                Page.Today -> store.state.value.todayTasks(now).size.let { if (it == 0) "留一点时间，给自己。" else "$it 项待办，一件件来。" }
+                Page.Upcoming -> "把这一周，安排得从容一些。"
+                Page.Calendar -> "每一个日子，都有自己的节奏。"
+                Page.Search -> "从标题、备注和标签中查找。"
+                Page.Completed -> "做过的每一件小事，都算数。"
+                Page.Settings -> "让 Kui Tasks 更适合你。"
+                else -> null
+            }
+            if (caption != null && page != Page.Calendar) Hint(caption)
         }
         if (page == Page.Lists && list == null) Action("新建清单", KuiIcons.Plus, create)
         if (list != null && list.id != INBOX_ID) {

@@ -1,3 +1,51 @@
+# Kui Tasks validation records
+
+## v0.1.1 desktop package validation
+
+Validated on **2026-12-24 UTC** on Linux x64 with OpenJDK **17.0.21.1** and Xvfb.
+
+Build commands:
+
+```sh
+./gradlew :composeApp:packageDistributionForCurrentOS :composeApp:packageUberJarForCurrentOS --no-daemon
+./gradlew :composeApp:createDistributable --no-daemon
+./gradlew :composeApp:desktopTest --no-daemon
+```
+
+Result: **BUILD SUCCESSFUL** for all three commands, and all **41 desktop/shared tests** passed (QuickAddParserTest 23, SyncMergeTest 5, SyncControllerTest 2, SyncClientTest 2, TaskPageTest 3, TaskStoreTest 6).
+
+Artifacts produced locally:
+
+- `composeApp/build/compose/binaries/main/deb/kui-tasks_0.1.1-1_amd64.deb` (about 54 MB).
+- `composeApp/build/compose/jars/KuiTasks-linux-x64-0.1.1.jar` (about 39 MB).
+- `composeApp/build/compose/binaries/main/app/KuiTasks/` (the jpackage app image used by the installer).
+
+Linux package checks:
+
+- `dpkg-deb -I` reports `Package: kui-tasks`, `Version: 0.1.1-1`, `Architecture: amd64`, maintainer, description, installed size, and the jpackage runtime dependencies (`libgl1`, X11, fontconfig, etc.).
+- `dpkg-deb -c` lists the launcher at `/opt/kui-tasks/bin/KuiTasks`, the application JARs and Skiko native library at `/opt/kui-tasks/lib/app/`, the bundled runtime at `/opt/kui-tasks/lib/runtime/`, the desktop entry with an icon, and `/opt/kui-tasks/share/doc/copyright`.
+- The bundled runtime module list is `java.base`, `java.datatransfer`, `java.xml`, `java.prefs`, `java.desktop`, `java.logging`, `java.security.sasl`, `java.naming`, `java.transaction.xa`, `java.sql`, `jdk.charsets`, `jdk.crypto.ec`, `jdk.unsupported`, and `jdk.zipfs`. The explicit `modules(...)` list adds naming, preferences, SQL, XML, zip filesystem, charset, and `jdk.unsupported` to the Compose defaults for Skiko and OkHttp/TLS.
+- The `.deb` was extracted with `dpkg-deb -x` rather than installed system-wide; the extracted launcher was started under Xvfb and worked.
+
+Interactive launch under Xvfb (**1280 × 900**, isolated `user.home`):
+
+- The jpackage app image (`composeApp/build/compose/binaries/main/app/KuiTasks/bin/KuiTasks`) opened the `Kui Tasks` window at **1100 × 760** with the custom Kui title bar content, using its bundled runtime.
+- Clicking into the window and pressing `F11` maximized it to **1280 × 900**, and `~/.kui-tasks/window.json` persisted `"maximized": true`.
+- `Ctrl+Q` exited cleanly and the process terminated.
+- The launcher extracted from the `.deb` (`/tmp/kt-deb-extract/opt/kui-tasks/bin/KuiTasks`) also opened the `Kui Tasks` window at 1100 × 760 under the same Xvfb display.
+- Skiko logged the same Xvfb OpenGL fallback warning as the 0.1.0 JAR run; the window still rendered and accepted input.
+- The task editing and sync flows from the 0.1.0 acceptance record were not repeated for the 0.1.1 installer; the application code change in this release is the version string only.
+
+CI-only platforms and limitations:
+
+- **Windows x64 MSI** and **macOS x64 / arm64 DMG** are built by GitHub Actions on the matching runners (`windows-latest`, `macos-26-intel`, `macos-15`). They have not been installed, launched, or interactively validated locally. The Windows MSI build relies on the runner's WiX Toolset (installed via Chocolatey if absent); macOS DMG uses the system `hdiutil` tools.
+- The v0.1.1 installers are **unsigned and not notarized**. There is no Authenticode signature, Apple Developer ID signature, or notarization. macOS users may need Right-click → Open or `xattr -dr com.apple.quarantine /Applications/KuiTasks.app`; Windows users may need SmartScreen → More info → Run anyway. Linux has no signed repository package.
+- The local `.deb` was not installed through `apt`/`dpkg` into the system; its contents were verified with `dpkg-deb` and by launching the extracted launcher and the app image.
+- macOS bundle metadata uses version **1.0.1** because Compose rejects a macOS bundle version with major version 0; the release and all asset filenames remain **0.1.1**. The Windows MSI uses `0.1.1`.
+- No interactive tests were run on macOS or Windows for this release.
+
+---
+
 # v0.1.0 acceptance record
 
 Validated on **2026-12-24 UTC**. Application code was built from `8291b18` (the UI and desktop shell merges); the release preparation changes documentation and screenshots only.

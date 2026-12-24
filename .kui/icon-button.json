@@ -1,0 +1,8 @@
+{
+  "version": "0.9.0",
+  "files": {
+    "ui/components/iconbutton/KuiIconButton.kt": "1b66afe273d483e8b7f4a547f4ba5431fe78c2f643e193154668901a179edf19",
+    "ui/components/iconbutton/KuiIconButtonSize.kt": "237c06a90a192c82f7a98e0ba844451626622786143a5d2a26679308a618c53e",
+    "ui/components/iconbutton/KuiIconButtonVariant.kt": "c167097deb050b74204e8c7e64d0e861953d18e7dc093f1810ba43d3d9dafc61"
+  }
+}

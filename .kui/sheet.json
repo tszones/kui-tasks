@@ -1,0 +1,7 @@
+{
+  "version": "0.9.0",
+  "files": {
+    "ui/components/sheet/KuiSheet.kt": "0534adadaadefe5f0dbdfd23c449ff660df6d81ef63396248fa9f381b6502ba1",
+    "ui/components/sheet/KuiSheetSide.kt": "184926e7e01b25bd7e8b83becc326ad67b910be2ca33780cae5b628b7fd44793"
+  }
+}

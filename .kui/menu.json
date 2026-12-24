@@ -1,0 +1,8 @@
+{
+  "version": "0.9.0",
+  "files": {
+    "ui/components/menu/KuiMenu.kt": "c50a6bcefba7cbced97ed68abaad3e4607aedb8f0d765e69b813599d94b2b734",
+    "ui/components/menu/KuiMenuItem.kt": "6a8a9af08b944cd6197fce190a88f09288bf576210f71643b49b7f0215968a3f",
+    "ui/components/menu/KuiMenuList.kt": "14fb5444b1bdf556ec1e61c012e26c9721c69e3cb9974118e92d107e69161bb0"
+  }
+}

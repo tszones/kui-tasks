@@ -1,0 +1,7 @@
+{
+  "version": "0.9.0",
+  "files": {
+    "ui/components/overlay/KuiAnchored.kt": "dbb26b9fb71ae64af9f6e60abf9af61287305e7810122d0c2a8bae6db2292c40",
+    "ui/components/overlay/KuiAnchoredPlacement.kt": "6faa5fac64c41974e810c6c8348ba28739aff1f4d0aea54e126b2e5eb678a68b"
+  }
+}

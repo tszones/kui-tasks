@@ -1,43 +1,21 @@
 package dev.kui.tasks
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import dev.kui.ui.components.button.KuiButton
-import dev.kui.ui.components.button.KuiButtonText
-import dev.kui.ui.components.button.KuiButtonVariant
-import dev.kui.ui.components.checkbox.KuiCheckbox
-import dev.kui.ui.components.input.KuiInput
-import dev.kui.ui.components.text.KuiText
-import dev.kui.ui.components.text.KuiTextVariant
-import dev.kui.ui.theme.KuiAppearance
-import dev.kui.ui.theme.KuiTheme
-import dev.kui.ui.theme.LocalKuiColors
+import dev.kui.ui.components.calendar.LocalKuiDateLocale
+import dev.kui.ui.components.icon.*
+import dev.kui.ui.components.separator.KuiSeparator
+import dev.kui.ui.components.separator.KuiSeparatorOrientation
+import dev.kui.ui.components.tabbar.KuiTabBar
+import dev.kui.ui.components.tabbar.KuiTabBarItem
+import dev.kui.ui.components.toast.KuiToaster
+import dev.kui.ui.theme.*
 import kotlinx.coroutines.delay
 
 @Composable
@@ -48,99 +26,90 @@ fun App(store: TaskStore = rememberTaskStore()) {
         "light" -> KuiAppearance.Light
         else -> KuiAppearance.System
     }
-    KuiTheme(appearance = appearance) {
-        Box(
-            Modifier.fillMaxSize().background(LocalKuiColors.current.background).safeDrawingPadding().imePadding(),
-            contentAlignment = Alignment.TopCenter,
-        ) {
-            TaskScreen(state, store)
+    KuiTheme(appearance = appearance, controlSizes = KuiControlSizes.Touch) {
+        CompositionLocalProvider(LocalKuiDateLocale provides chineseLocale) {
+            KuiToaster {
+                BoxWithConstraints(Modifier.fillMaxSize().background(LocalKuiColors.current.background).safeDrawingPadding()) {
+                    Workspace(state, store, maxWidth >= 720.dp)
+                }
+            }
         }
     }
 }
 
+internal enum class Page(val label: String, val icon: ImageVector) {
+    Today("今天", KuiIcons.CalendarCheck), Upcoming("最近 7 天", KuiIcons.Clock),
+    Calendar("日历", KuiIcons.CalendarDays), Lists("清单", KuiIcons.List),
+    Search("搜索", KuiIcons.Search), Completed("已完成", KuiIcons.CircleCheck), Settings("设置", KuiIcons.Settings)
+}
+
 @Composable
-private fun TaskScreen(state: AppState, store: TaskStore) {
-    var todayOnly by rememberSaveable { mutableStateOf(false) }
-    var now by rememberSaveable { mutableStateOf(nowMillis()) }
+private fun Workspace(state: AppState, store: TaskStore, wide: Boolean) {
+    var page by rememberSaveable { mutableStateOf(Page.Today) }
+    var listId by rememberSaveable { mutableStateOf<String?>(null) }
+    var settingsFrom by rememberSaveable { mutableStateOf(Page.Lists) }
+    var detail by rememberSaveable { mutableStateOf<String?>(null) }
+    var editorId by rememberSaveable { mutableStateOf<String?>(null) }
+    var now by remember { mutableLongStateOf(nowMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
             now = nowMillis()
             delay(60_000 - now % 60_000)
         }
     }
-    val tasks = if (todayOnly) state.todayTasks(now) else state.visibleTasks().sortedBy { it.completed }
-    Column(
-        Modifier.widthIn(max = 720.dp).fillMaxSize().padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        KuiText("Kui Tasks", variant = KuiTextVariant.Heading)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (today in listOf(true, false)) {
-                KuiButton(
-                    onClick = { todayOnly = today },
-                    variant = if (today == todayOnly) KuiButtonVariant.Secondary else KuiButtonVariant.Ghost,
-                ) { KuiButtonText(if (today) "今天" else "所有任务") }
-            }
+    val sync = rememberSync(store, state)
+    val lists = remember(state.lists) { state.visibleLists() }
+    val list = lists.find { it.id == listId }
+    val task = state.tasks.find { it.id == detail && !it.deleted }
+    fun navigate(to: Page, id: String? = null) {
+        if (to == Page.Settings) settingsFrom = if (page == Page.Today) Page.Today else Page.Lists
+        page = to
+        listId = id
+    }
+    fun create() { editorId = "" }
+    Row(Modifier.fillMaxSize()) {
+        if (wide) {
+            Navigation(state, now, page, list, true, ::navigate, ::create)
+            KuiSeparator(orientation = KuiSeparatorOrientation.Vertical)
         }
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            if (tasks.isEmpty()) {
-                KuiText(if (todayOnly) "今天没有待办" else "在下方添加第一个任务", color = LocalKuiColors.current.mutedForeground)
-            } else {
-                LazyColumn(Modifier.fillMaxSize()) {
-                    items(tasks, key = { it.id }) { task ->
-                        TaskRow(task, now) { store.toggleComplete(task.id) }
+        Column(Modifier.weight(1f).fillMaxHeight()) {
+            Box(Modifier.weight(1f).fillMaxWidth().imePadding(), contentAlignment = Alignment.TopCenter) {
+                Column(Modifier.widthIn(max = 840.dp).fillMaxSize().padding(horizontal = if (wide) 32.dp else 16.dp)) {
+                    PageHeader(page, list, now, wide, if (page == Page.Settings) settingsFrom else Page.Lists,
+                        ::navigate, ::create, { editorId = listId }, store)
+                    when {
+                        page == Page.Settings -> Settings(state, store, sync)
+                        page == Page.Lists && list == null -> Navigation(state, now, page, null, false, ::navigate, ::create)
+                        else -> key(page, list?.id) {
+                            TaskPage(page, list, state, store, now, wide) { detail = it }
+                        }
+                    }
+                }
+            }
+            if (!wide) {
+                KuiTabBar {
+                    for (tab in listOf(Page.Today, Page.Upcoming, Page.Calendar, Page.Lists, Page.Search)) {
+                        KuiTabBarItem(
+                            selected = tab == when (page) {
+                                Page.Settings -> settingsFrom
+                                Page.Completed -> Page.Lists
+                                else -> page
+                            },
+                            onClick = { navigate(tab) }, label = if (tab == Page.Upcoming) "最近" else tab.label,
+                        ) { KuiIcon(tab.icon, null) }
                     }
                 }
             }
         }
-        QuickAdd { parsed ->
-            val list = state.visibleLists().firstOrNull { it.name == parsed.listNameHint }
-            val added = store.addTask(
-                title = parsed.title, listId = list?.id ?: INBOX_ID, dueAt = parsed.dueAt,
-                priority = parsed.priority ?: 0, tags = parsed.tags,
-            )
-            if (todayOnly && added !in store.state.value.todayTasks()) {
-                todayOnly = false
-            }
+    }
+    val editing = lists.find { it.id == editorId }
+    if (editorId == "" || editing != null) {
+        ListEditor(editing, store, onDismiss = { editorId = null }) {
+            editorId = null
+            navigate(Page.Lists, it)
         }
     }
-}
-
-@Composable
-private fun TaskRow(task: Task, now: Long, toggle: () -> Unit) {
-    val colors = LocalKuiColors.current
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp)
-            .toggleable(task.completed, role = Role.Checkbox) { toggle() }.padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        KuiCheckbox(checked = task.completed, onCheckedChange = null)
-        Column(Modifier.weight(1f)) {
-            KuiText(task.title, color = if (task.completed) colors.mutedForeground else colors.foreground)
-            task.dueAt?.let {
-                KuiText(formatDueAt(it, now), variant = KuiTextVariant.Caption, color = colors.mutedForeground)
-            }
-        }
-    }
-}
-
-@Composable
-private fun QuickAdd(add: (Parsed) -> Unit) {
-    var draft by rememberSaveable { mutableStateOf("") }
-    fun submit() {
-        val parsed = QuickAddParser.parse(draft)
-        if (parsed.title.isBlank()) return
-        add(parsed)
-        draft = ""
-    }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        KuiInput(
-            value = draft, onValueChange = { draft = it }, modifier = Modifier.weight(1f),
-            placeholder = "明天 9:00 交房租 !高 #家",
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            onKeyboardAction = { submit() },
-        )
-        KuiButton(onClick = ::submit, enabled = draft.isNotBlank()) { KuiButtonText("添加") }
+    if (task != null) key(task.id) {
+        TaskDetails(task, state, store, now, wide) { detail = null }
     }
 }

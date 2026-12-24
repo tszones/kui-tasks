@@ -1,0 +1,10 @@
+{
+  "version": "0.9.0",
+  "files": {
+    "ui/components/calendar/KuiCalendar.kt": "b3eac0c8c188618d3452ef9feccfb09e8c062055411738a39752439d27a7047d",
+    "ui/components/calendar/KuiCalendarLayout.kt": "53434c038b6811dc0cc4a504413a9177a2acb060c51bd2c746aac36041a53f73",
+    "ui/components/calendar/KuiCalendarState.kt": "52a15b35a027fbbefb13b9a4caa2077c6df8c25850acc6a13ab4ed12ff8ec3b4",
+    "ui/components/calendar/KuiDate.kt": "67d486167ecbd5b19321f7a55ed7312e54ba0baa0a3236436bfb0d468d37ac8f",
+    "ui/components/calendar/KuiDateLocale.kt": "2dbb8ca544ad65b8beafcee1b04cbdb2bb566e98d7fbda87e40b2f5bc8217d36"
+  }
+}

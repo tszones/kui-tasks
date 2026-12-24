@@ -1,16 +1,251 @@
 package dev.kui.tasks
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.awt.ComposeWindow
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPosition
+import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+import dev.kui.ui.theme.KuiAppearance
+import dev.kui.ui.theme.KuiTheme
+import dev.kui.ui.theme.LocalKuiColors
+import kotlinx.coroutines.delay
+import java.awt.Dimension
+import java.awt.Frame
+import java.awt.GraphicsEnvironment
+import java.awt.Rectangle
+import java.awt.event.ComponentAdapter
+import java.awt.event.ComponentEvent
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.nio.file.StandardCopyOption.REPLACE_EXISTING
+import kotlin.math.roundToInt
+
+private const val WINDOW_TITLE = "Kui Tasks"
 
 fun main() = application {
-    Window(onCloseRequest = ::exitApplication, title = "Kui Tasks") { App() }
+    val store = remember { TaskStore(DesktopLocalStore()) }
+    val state by store.state.collectAsState()
+    val appearance = when (state.themeMode) {
+        "dark" -> KuiAppearance.Dark
+        "light" -> KuiAppearance.Light
+        else -> KuiAppearance.System
+    }
+
+    val windowStore = remember { DesktopWindowStore() }
+    val saved = remember { windowStore.load() }
+    val windowState: WindowState = rememberWindowState(
+        size = DpSize(saved.width.dp, saved.height.dp),
+        position = if (saved.x != null && saved.y != null) {
+            WindowPosition(saved.x.dp, saved.y.dp)
+        } else {
+            WindowPosition.PlatformDefault
+        },
+    )
+
+    var maximized by remember { mutableStateOf(saved.maximized) }
+    // Physical pixels of the last floating (not maximized) window bounds.
+    var floatingBounds by remember { mutableStateOf(Rectangle()) }
+    var density by remember { mutableStateOf(1f) }
+    var saveTick by remember { mutableStateOf(0) }
+    val windowRef = remember { mutableStateOf<ComposeWindow?>(null) }
+
+    fun persistWindow() {
+        val window = windowRef.value ?: return
+        val bounds = if (maximized) {
+            floatingBounds
+        } else {
+            Rectangle(window.bounds).also { floatingBounds = it }
+        }
+        if (bounds.width <= 0 || bounds.height <= 0) return
+        val scale = density.takeIf { it > 0f } ?: 1f
+        runCatching {
+            windowStore.save(
+                WindowSettings(
+                    x = (bounds.x / scale).roundToInt(),
+                    y = (bounds.y / scale).roundToInt(),
+                    width = (bounds.width / scale).roundToInt().coerceAtLeast(MIN_WINDOW_WIDTH),
+                    height = (bounds.height / scale).roundToInt().coerceAtLeast(MIN_WINDOW_HEIGHT),
+                    maximized = maximized,
+                ),
+            )
+        }
+    }
+
+    fun recordBounds(window: ComposeWindow) {
+        if (!maximized && window.extendedState and Frame.ICONIFIED == 0) {
+            floatingBounds = Rectangle(window.bounds)
+        }
+        saveTick += 1
+    }
+
+    fun maximize() {
+        val window = windowRef.value ?: return
+        if (maximized) return
+        floatingBounds = Rectangle(window.bounds)
+        maximized = true
+        window.setBounds(GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds)
+        saveTick += 1
+    }
+
+    fun restore() {
+        val window = windowRef.value ?: return
+        if (!maximized) return
+        maximized = false
+        if (floatingBounds.width > 0 && floatingBounds.height > 0) {
+            window.setBounds(floatingBounds)
+        }
+        saveTick += 1
+    }
+
+    fun toggleMaximize() {
+        if (maximized) restore() else maximize()
+    }
+
+    fun close() {
+        persistWindow()
+        exitApplication()
+    }
+
+    Window(
+        onCloseRequest = ::close,
+        state = windowState,
+        title = WINDOW_TITLE,
+        undecorated = true,
+        transparent = false,
+        resizable = true,
+        onPreviewKeyEvent = { event ->
+            if (event.type != KeyEventType.KeyDown) {
+                false
+            } else {
+                when {
+                    event.isCtrlPressed && event.key == Key.Q -> {
+                        close()
+                        true
+                    }
+                    event.key == Key.F11 -> {
+                        toggleMaximize()
+                        true
+                    }
+                    else -> false
+                }
+            }
+        },
+    ) {
+        val windowDensity = LocalDensity.current.density
+
+        KuiTheme(appearance = appearance) {
+            val colors = LocalKuiColors.current
+            Column(Modifier.fillMaxSize().background(colors.background)) {
+                KuiDesktopTitleBar(
+                    window = window,
+                    title = WINDOW_TITLE,
+                    maximized = maximized,
+                    onMinimize = { window.extendedState = window.extendedState or Frame.ICONIFIED },
+                    onToggleMaximize = ::toggleMaximize,
+                    onClose = ::close,
+                )
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    App(store)
+                }
+            }
+            LaunchedEffect(window, colors.background) {
+                val awtColor = java.awt.Color(colors.background.toArgb())
+                window.background = awtColor
+                window.contentPane?.background = awtColor
+            }
+        }
+
+        SideEffect {
+            density = windowDensity
+            windowRef.value = window
+        }
+
+        DisposableEffect(window) {
+            window.minimumSize = Dimension(
+                (MIN_WINDOW_WIDTH * windowDensity).roundToInt(),
+                (MIN_WINDOW_HEIGHT * windowDensity).roundToInt(),
+            )
+            val listener = object : ComponentAdapter() {
+                override fun componentMoved(e: ComponentEvent) = recordBounds(window)
+                override fun componentResized(e: ComponentEvent) = recordBounds(window)
+            }
+            window.addComponentListener(listener)
+            onDispose {
+                window.removeComponentListener(listener)
+                if (windowRef.value === window) windowRef.value = null
+            }
+        }
+
+        LaunchedEffect(window) {
+            val screen = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
+            val width = (saved.width * windowDensity).roundToInt().coerceAtMost(screen.width)
+            val height = (saved.height * windowDensity).roundToInt().coerceAtMost(screen.height)
+            val initial = if (saved.x != null && saved.y != null) {
+                val x = (saved.x * windowDensity).roundToInt()
+                val y = (saved.y * windowDensity).roundToInt()
+                fitToScreen(Rectangle(x, y, width, height), screen)
+            } else {
+                Rectangle(
+                    screen.x + (screen.width - width) / 2,
+                    screen.y + (screen.height - height) / 2,
+                    width,
+                    height,
+                )
+            }
+            window.setBounds(initial)
+            floatingBounds = initial
+            if (saved.maximized) {
+                // The state starts as maximized so the title bar shows the restore glyph at once;
+                // apply the screen bounds after Compose has set the initial size.
+                withFrameNanos { }
+                if (windowRef.value === window) {
+                    maximized = true
+                    window.setBounds(screen)
+                }
+            }
+        }
+
+        LaunchedEffect(saveTick) {
+            if (saveTick == 0) return@LaunchedEffect
+            delay(250)
+            persistWindow()
+        }
+    }
+}
+
+private fun fitToScreen(bounds: Rectangle, screen: Rectangle): Rectangle {
+    val width = bounds.width.coerceAtMost(screen.width)
+    val height = bounds.height.coerceAtMost(screen.height)
+    val x = bounds.x.coerceIn(screen.x, screen.x + screen.width - width)
+    val y = bounds.y.coerceIn(screen.y, screen.y + screen.height - height)
+    return Rectangle(x, y, width, height)
 }
 
 @Composable

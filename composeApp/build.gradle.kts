@@ -51,5 +51,14 @@ android {
 }
 
 compose.desktop {
-    application { mainClass = "dev.kui.tasks.MainKt" }
+    application {
+        mainClass = "dev.kui.tasks.MainKt"
+        nativeDistributions {
+            packageName = "KuiTasks"
+            packageVersion = "0.1.0"
+            description = "Kui Tasks: a to-do and list app built with Kui"
+            // Compose 1.10.1 has no Tar.Gz TargetFormat; Deb is the Linux distribution target.
+            targetFormats(org.jetbrains.compose.desktop.application.dsl.TargetFormat.Deb)
+        }
+    }
 }

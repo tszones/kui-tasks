@@ -29,11 +29,11 @@
 | `setTheme(mode, accent)` | 保存 `system`、`light`、`dark` 与强调色。当前壳只应用明暗模式 |
 | `setSyncKey(key)` | 空白键会清除绑定。更换或清除键时重置游标并保留本地数据，下次同步将合并全部本地实体 |
 
-`QuickAddParser.parse(text, now, zone)` 返回 `Parsed(title, dueAt, priority, tags, listNameHint)`。示例 `明天 9:00 交房租 !高 #家 @生活` 生成标题 `交房租`、明天九点、优先级 `3`、标签 `["家"]` 和清单提示 `生活`。优先级、标签与 `@清单名` 按空白分词，标签去重。只解析第一个日期和时间。仅写时间默认今天，仅写日期按本地零点保存。星期几取含今天的下一次，月日取最近的有效日期。`formatDueAt(dueAt, now, zone)` 省略零点，UI 自行决定逾期提示。提醒和重复规则只保存字段。
+`QuickAddParser.parse(text, now, zone)` 返回 `Parsed(title, dueAt, priority, tags, listNameHint)`。示例 `明天 9:00 交房租 !高 #家 @生活` 生成标题 `交房租`、明天九点、优先级 `3`、标签 `["家"]` 和清单提示 `生活`。优先级、标签与 `@清单名` 按空白分词，标签去重。只解析第一个日期和时间。仅写时间默认今天，仅写日期按本地零点保存。星期几取含今天的下一次，月日取最近的有效日期。`formatDueAt(dueAt, now, zone)` 省略零点，UI 自行决定逾期提示。Android 在 Activity 暂停/恢复时刷新提醒调度和小组件；桌面提醒只保存字段，不发系统通知。重复规则只保存字段，不自动生成下次任务。
 
 ## HTTP 契约
 
-默认根地址为 `https://tasks.tszones.com`，可用 `KtorSyncClient(baseUrl = ...)` 覆盖。响应为 JSON。调用方负责保管同步码和关闭客户端。首次创建使用 `store.setSyncKey(client.createAccount().syncKey)`，已有同步码直接调用 `setSyncKey`。客户端不会自动注册。`store.sync(client)` 执行一次增量同步。当前最小 UI 不发起网络请求。
+默认根地址为 `https://tasks.tszones.com`，可用 `KtorSyncClient(baseUrl = ...)` 覆盖。响应为 JSON。调用方负责保管同步码和关闭客户端。首次创建使用 `store.setSyncKey(client.createAccount().syncKey)`，已有同步码直接调用 `setSyncKey`。客户端不会自动注册。`store.sync(client)` 执行一次增量同步。`Settings.kt` 的 `SyncController` 在绑定后启动时同步，并在任务/清单编辑后延迟 2.5 秒上传；设置页也可手动同步。已打开的其它设备通过「立即同步」拉取远端变更，当前没有周期拉取或推送通知。
 
 ### `POST /api/v1/account`
 
@@ -75,6 +75,6 @@
 ```
 
 1. `SyncClient.sync(state)` 将 `lastSyncAt` 作为 `since`，上传 `updatedAt > since` 的清单和任务，包括墓碑。首次 `since = 0`。也可直接调用 `sync(syncKey, since, changedLists, changedTasks)`。
-2. 服务端按 ID 比较 `updatedAt`，新记录插入，严格更新的版本覆盖旧版本。时间相同保留服务端现值。合并后返回该账号下 `updatedAt > since` 的全部实体，包括墓碑和刚上传的变化。`now` 是服务端本轮读取的毫秒游标，不能倒退。
+2. 服务端按 ID 比较 `updatedAt`，新记录插入，严格更新的版本覆盖旧版本。时间相同保留服务端现值。服务端另存单调递增的账号时钟和 `changed_at`，按服务端变更时钟（或实体时间戳）返回 `since` 之后的实体，包括墓碑和迟到的离线写入。`now` 是本轮事务返回的不透明游标，不能用客户端时钟替代。详见 [server/README.md](../server/README.md)。
 3. `SyncMerge.merge(local, result, sent = local)` 按 ID 合并，较新的版本胜出，同时间戳采用服务端返回值。未返回的记录继续保留。`TaskStore.sync` 传入请求发出时的 `sent`，同步期间仍胜出的本地编辑会保留在新游标之后。若同步码或游标已变更，忽略旧响应。每次只发起一次同步，等待完成再发下一次。
-4. 成功落盘才推进 `lastSyncAt = now`。网络、HTTP 和解码失败抛给调用方，原状态保留。按实体时间戳分页依赖设备时钟和服务端写入顺序，跨设备时钟偏差、迟到的离线写入可能需要从 `since = 0` 全量拉取才能补齐。
+4. 成功落盘才推进 `lastSyncAt = now`。网络、HTTP 和解码失败抛给调用方，原状态保留。服务端的独立变更时钟防止迟到写入被游标漏掉；实体冲突仍按客户端 `updatedAt` 选胜者，因此设备时钟偏差仍可能影响冲突结果。

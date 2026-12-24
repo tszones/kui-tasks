@@ -54,20 +54,25 @@ Run from source:
 ./gradlew :composeApp:run
 ```
 
-Or download `KuiTasks-0.1.0-linux-x64.jar` from the [release](https://github.com/tszones/kui-tasks/releases/tag/v0.1.0) and run it with Java 17 or newer:
+Or download the desktop JAR for your platform from the [v0.1.0 release](https://github.com/tszones/kui-tasks/releases/tag/v0.1.0) and run it with Java 17 or newer:
+
+- Linux x64: `KuiTasks-0.1.0-linux-x64.jar`
+- Windows x64: `KuiTasks-0.1.0-windows-x64.jar`
+- macOS x64 (Intel): `KuiTasks-0.1.0-macos-x64.jar`
+- macOS arm64 (Apple silicon): `KuiTasks-0.1.0-macos-arm64.jar`
 
 ```sh
 java -jar KuiTasks-0.1.0-linux-x64.jar
 ```
 
-The Linux x64 JAR includes application dependencies and native libraries; Java must be installed separately. Build the desktop JAR for your current OS with:
+Each JAR includes application dependencies and native libraries for its platform; Java must be installed separately. GitHub Actions builds all desktop platforms and the Android debug APK (`.github/workflows/release.yml`). Build a desktop JAR for your current OS with:
 
 ```sh
 ./gradlew :composeApp:packageUberJarForCurrentOS
 # composeApp/build/compose/jars/
 ```
 
-Linux x64 was tested for this release. Other desktop operating systems and iOS have not been validated.
+Linux x64 was interactively validated for this release. The Windows and macOS JARs are built by CI and have not been interactively validated, and iOS has not been validated.
 
 ### Sync
 

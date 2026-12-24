@@ -1,0 +1,16 @@
+#!/bin/sh
+# Enforce English (ASCII-only) commit messages.
+# Rejects Chinese, full-width punctuation, emoji, and any other non-ASCII byte.
+
+msg_file="${1:-}"
+
+if [ -z "$msg_file" ] || [ ! -f "$msg_file" ]; then
+  exit 0
+fi
+
+if LC_ALL=C grep -v '^#' "$msg_file" | LC_ALL=C tr -d '[:space:]' | LC_ALL=C grep -q '[^[:print:]]'; then
+  printf '%s\n' 'commit-msg: commit message must be English (ASCII) only — non-ASCII characters found. Use English for commit messages.' >&2
+  exit 1
+fi
+
+exit 0

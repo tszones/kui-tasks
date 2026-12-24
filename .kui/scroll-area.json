@@ -1,0 +1,8 @@
+{
+  "version": "0.9.0",
+  "files": {
+    "ui/components/scrollarea/KuiScrollArea.kt": "56baa2da50932a37cbeef2b0f13bf5046270551aa980e58ef56a807554419173",
+    "ui/components/scrollarea/KuiScrollPosition.kt": "1a0ec2458b766e4e2458c0b89c45ab3a7cb751fc1a0c668c09104905e14cfc80",
+    "ui/components/scrollarea/KuiScrollbar.kt": "3dd61179771a2b7ff72847229842ee03aaa39086768f4ea8cb2de99ccd40853b"
+  }
+}

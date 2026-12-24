@@ -1,0 +1,16 @@
+{
+  "version": "0.9.0",
+  "files": {
+    "ui/theme/KuiColors.kt": "7138cc4ecf6186a670a1a7e3a536ffe1c8a66c19fba814bfd9b337ac87765ded",
+    "ui/theme/KuiContentColor.kt": "c3ae451094354b4538178b2814932dc819ca6a8d3d0d4a0fde8f5a40a8f91e20",
+    "ui/theme/KuiControlSizes.kt": "272a46740e7e09817731eab2b1721f8113f471f00eadb91d294d33d45ea45dcb",
+    "ui/theme/KuiFocusRing.kt": "8bf19c6c55bf7287f141322ff6d1ac70e8a1b55966fb2197411d4bdf1e60c360",
+    "ui/theme/KuiLongPress.kt": "15caa927018bf2afbd0ced36571a81e4c663611f91ad14c368198c3a04df52f0",
+    "ui/theme/KuiMotion.kt": "0fa830987976e9ac5325339235f4fdddd4403815ca85a6f233ab85c6f8dd77f3",
+    "ui/theme/KuiRadius.kt": "ac5b6d6e6bb9f0344d753f414878c83b225cc968cb1f9100fa5a8768af6fd1c8",
+    "ui/theme/KuiSpacing.kt": "4fd22f1c8fa43fbb6a7519fbf408b2b1adb6bc5273c5c8aa702e521418601b88",
+    "ui/theme/KuiTheme.kt": "f88fd832e855bdf57120f3c4dfc89efcc25363dc86cde044a81e522a46526199",
+    "ui/theme/KuiThemeDefaults.kt": "a184816789e2e0754d44697c3a041af9f723b73cae933429e5a519caf758da46",
+    "ui/theme/KuiTypography.kt": "25719c8a2a1132a071963912544f2a2f0d4f68f55189ebc075baeb7ba2dbd28e"
+  }
+}

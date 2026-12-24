@@ -1,0 +1,11 @@
+// Lucide icon "tag", ISC License: https://lucide.dev/license
+package dev.kui.ui.components.icon
+
+import androidx.compose.ui.graphics.Color
+
+val KuiIcons.Tag by lazy {
+    kuiIcon("Tag") {
+        path("M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z")
+        circle(cx = 7.5f, cy = 7.5f, r = 0.5f, fill = Color.Black)
+    }
+}

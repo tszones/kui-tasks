@@ -1,0 +1,8 @@
+{
+  "version": "0.9.0",
+  "files": {
+    "ui/components/badge/KuiBadge.kt": "e06249213caa2b4cb85c4080d930e51a5c33306a8dc78964880c3f43d8833875",
+    "ui/components/badge/KuiBadgeVariant.kt": "e8ebc7fb32a2764cbab4596f73993d3c882c9d4d8ff9ba137c850a11bf50e520",
+    "ui/components/badge/KuiCountBadge.kt": "0e44014ff0aec126941fae6dced3fbd5236bbf02ee803bfb7501ce0537ede96c"
+  }
+}

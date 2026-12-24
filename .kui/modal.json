@@ -1,0 +1,8 @@
+{
+  "version": "0.9.0",
+  "files": {
+    "ui/components/modal/KuiModalInsets.kt": "9feca820fda39b205f96617569b76c4f6474feb31557b80ed73e0753a3ee4f28",
+    "ui/components/modal/KuiModalLayer.kt": "5cb281d4e4301f032b74fa0414be3161f16254138fc604e1943f7cc7e79b5369",
+    "ui/components/modal/KuiModalPane.kt": "e7b2319032d8926821d05a655c52524db2cfc4961dd667badcc860af4533034c"
+  }
+}

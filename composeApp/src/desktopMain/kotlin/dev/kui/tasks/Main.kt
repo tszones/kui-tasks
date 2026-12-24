@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
@@ -31,14 +32,22 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import dev.kui.ui.components.toast.KuiToasterState
 import dev.kui.ui.theme.KuiAppearance
 import dev.kui.ui.theme.KuiTheme
 import dev.kui.ui.theme.LocalKuiColors
 import kotlinx.coroutines.delay
 import java.awt.Dimension
+import java.awt.EventQueue
 import java.awt.Frame
 import java.awt.GraphicsEnvironment
 import java.awt.Rectangle
+import java.awt.dnd.DnDConstants
+import java.awt.dnd.DropTarget
+import java.awt.dnd.DropTargetDragEvent
+import java.awt.dnd.DropTargetDropEvent
+import java.awt.dnd.DropTargetEvent
+import java.awt.dnd.DropTargetListener
 import java.awt.event.ComponentAdapter
 import java.awt.event.ComponentEvent
 import java.nio.file.Files
@@ -52,6 +61,7 @@ private const val WINDOW_TITLE = "Kui Tasks"
 fun main() = application {
     val store = remember { TaskStore(DesktopLocalStore()) }
     val state by store.state.collectAsState()
+    val toaster = remember { KuiToasterState() }
     val appearance = when (state.themeMode) {
         "dark" -> KuiAppearance.Dark
         "light" -> KuiAppearance.Light
@@ -70,11 +80,13 @@ fun main() = application {
     )
 
     var maximized by remember { mutableStateOf(saved.maximized) }
+    var windowVisible by remember { mutableStateOf(true) }
     // Physical pixels of the last floating (not maximized) window bounds.
     var floatingBounds by remember { mutableStateOf(Rectangle()) }
     var density by remember { mutableStateOf(1f) }
     var saveTick by remember { mutableStateOf(0) }
     val windowRef = remember { mutableStateOf<ComposeWindow?>(null) }
+    val trayRef = remember { mutableStateOf<DesktopTray?>(null) }
 
     fun persistWindow() {
         val window = windowRef.value ?: return
@@ -128,14 +140,80 @@ fun main() = application {
         if (maximized) restore() else maximize()
     }
 
-    fun close() {
+    fun showWindowNow(window: ComposeWindow) {
+        windowVisible = true
+        if (window.extendedState and Frame.ICONIFIED != 0) {
+            window.extendedState = window.extendedState and Frame.ICONIFIED.inv()
+        }
+        window.isVisible = true
+        window.toFront()
+        window.requestFocus()
+    }
+
+    fun showWindow() {
+        val window = windowRef.value ?: return
+        EventQueue.invokeLater { showWindowNow(window) }
+    }
+
+    fun hideWindow() {
+        val window = windowRef.value ?: return
+        EventQueue.invokeLater {
+            windowVisible = false
+            window.isVisible = false
+        }
+    }
+
+    fun toggleWindow() {
+        val window = windowRef.value ?: return
+        EventQueue.invokeLater {
+            val visible = window.isVisible && window.extendedState and Frame.ICONIFIED == 0
+            if (visible) {
+                windowVisible = false
+                window.isVisible = false
+            } else {
+                showWindowNow(window)
+            }
+        }
+    }
+
+    val host = remember {
+        DesktopHost(
+            exportBackup = { s, t -> DesktopTransfer.exportBackup(s, t, windowRef.value) },
+            exportMarkdown = { s, t -> DesktopTransfer.exportMarkdown(s, t, windowRef.value) },
+            importBackup = { s, t -> DesktopTransfer.importBackup(s, t, windowRef.value) },
+        ).also { created ->
+            created.reminderLoop = { s, t ->
+                DesktopReminderService(
+                    store = s,
+                    toaster = t,
+                    host = created,
+                    tray = { trayRef.value },
+                    showWindow = { showWindow() },
+                ).run()
+            }
+        }
+    }
+
+    fun quit() {
         persistWindow()
+        trayRef.value?.close()
+        trayRef.value = null
         exitApplication()
     }
 
+    fun requestClose() {
+        if (host.trayAvailable && store.state.value.closeToTray) {
+            persistWindow()
+            hideWindow()
+        } else {
+            quit()
+        }
+    }
+
     Window(
-        onCloseRequest = ::close,
+        onCloseRequest = ::requestClose,
         state = windowState,
+        visible = windowVisible,
         title = WINDOW_TITLE,
         undecorated = true,
         transparent = false,
@@ -145,14 +223,15 @@ fun main() = application {
                 false
             } else {
                 when {
-                    event.isCtrlPressed && event.key == Key.Q -> {
-                        close()
+                    (event.isCtrlPressed || event.isMetaPressed) && event.key == Key.Q -> {
+                        quit()
                         true
                     }
                     event.key == Key.F11 -> {
                         toggleMaximize()
                         true
                     }
+                    host.shortcutHandler?.invoke(event) == true -> true
                     else -> false
                 }
             }
@@ -169,10 +248,10 @@ fun main() = application {
                     maximized = maximized,
                     onMinimize = { window.extendedState = window.extendedState or Frame.ICONIFIED },
                     onToggleMaximize = ::toggleMaximize,
-                    onClose = ::close,
+                    onClose = ::requestClose,
                 )
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    App(store)
+                    App(store, host, toaster)
                 }
             }
             LaunchedEffect(window, colors.background) {
@@ -192,6 +271,7 @@ fun main() = application {
                 (MIN_WINDOW_WIDTH * windowDensity).roundToInt(),
                 (MIN_WINDOW_HEIGHT * windowDensity).roundToInt(),
             )
+            runCatching { loadDesktopIcon(64)?.let { window.iconImage = it } }
             val listener = object : ComponentAdapter() {
                 override fun componentMoved(e: ComponentEvent) = recordBounds(window)
                 override fun componentResized(e: ComponentEvent) = recordBounds(window)
@@ -200,6 +280,79 @@ fun main() = application {
             onDispose {
                 window.removeComponentListener(listener)
                 if (windowRef.value === window) windowRef.value = null
+            }
+        }
+
+        DisposableEffect(window, store, host, toaster) {
+            val dropListener = object : DropTargetListener {
+                override fun dragEnter(dtde: DropTargetDragEvent) {
+                    if (DesktopTransfer.isAcceptedTransferable(dtde.transferable)) {
+                        dtde.acceptDrag(DnDConstants.ACTION_COPY)
+                        host.dragging = true
+                    } else {
+                        dtde.rejectDrag()
+                    }
+                }
+
+                override fun dragOver(dtde: DropTargetDragEvent) {
+                    if (DesktopTransfer.isAcceptedTransferable(dtde.transferable)) {
+                        dtde.acceptDrag(DnDConstants.ACTION_COPY)
+                    } else {
+                        dtde.rejectDrag()
+                    }
+                }
+
+                override fun dropActionChanged(dtde: DropTargetDragEvent) = Unit
+
+                override fun dragExit(dte: DropTargetEvent) {
+                    host.dragging = false
+                }
+
+                override fun drop(dtde: DropTargetDropEvent) {
+                    host.dragging = false
+                    val transferable = runCatching { dtde.transferable }.getOrNull()
+                    if (transferable == null || !DesktopTransfer.isAcceptedTransferable(transferable)) {
+                        dtde.rejectDrop()
+                        return
+                    }
+                    dtde.acceptDrop(DnDConstants.ACTION_COPY)
+                    val complete = runCatching {
+                        DesktopTransfer.handleDrop(store, toaster, transferable)
+                    }.getOrDefault(false)
+                    dtde.dropComplete(complete)
+                }
+            }
+            val dropTarget = runCatching {
+                DropTarget(window, DnDConstants.ACTION_COPY, dropListener, true)
+            }.getOrNull()
+            onDispose {
+                host.dragging = false
+                if (dropTarget != null) {
+                    runCatching { dropTarget.removeDropTargetListener(dropListener) }
+                    runCatching { if (window.dropTarget === dropTarget) window.dropTarget = null }
+                }
+            }
+        }
+
+        DisposableEffect(window, host) {
+            val tray = DesktopTray.create(
+                onToggle = { toggleWindow() },
+                onQuickAdd = {
+                    showWindow()
+                    host.requestQuickAdd()
+                },
+                onQuit = { quit() },
+                onReminderClick = { id ->
+                    showWindow()
+                    host.locateTask(id)
+                },
+            )
+            trayRef.value = tray
+            host.trayAvailable = tray != null
+            onDispose {
+                tray?.close()
+                if (trayRef.value === tray) trayRef.value = null
+                host.trayAvailable = false
             }
         }
 

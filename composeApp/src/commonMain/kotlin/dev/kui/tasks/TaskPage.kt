@@ -8,10 +8,14 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.kui.ui.components.calendar.KuiDate
@@ -45,16 +49,23 @@ internal fun TaskStore.quickAdd(text: String, defaultList: String, defaultDay: K
 private data class Section(val name: String, val tasks: List<Task>, val collapsible: Boolean = false)
 
 @Composable
-internal fun TaskPage(page: Page, list: TaskList?, state: AppState, store: TaskStore, now: Long, wide: Boolean, open: (String) -> Unit) {
+internal fun TaskPage(
+    page: Page, list: TaskList?, state: AppState, store: TaskStore, now: Long, wide: Boolean,
+    search: String, onSearchChange: (String) -> Unit, quickAddFocus: Int, searchFocus: Int,
+    undo: UndoController?, open: (String) -> Unit,
+) {
     val today = now.day()
     var selectedDay by rememberSaveable { mutableStateOf(today.toString()) }
     val selected = KuiDate.parse(selectedDay) ?: today
-    var search by rememberSaveable { mutableStateOf("") }
     var expanded by rememberSaveable { mutableStateOf(true) }
+    val searchRequester = remember { FocusRequester() }
     var deleting by remember { mutableStateOf<Task?>(null) }
     val toast = LocalKuiToaster.current
     val colors = LocalKuiColors.current
     val lists = remember(state.lists) { state.visibleLists().associateBy { it.id } }
+    LaunchedEffect(searchFocus) {
+        if (searchFocus > 0) runCatching { searchRequester.requestFocus() }
+    }
     val calendar = remember(state.tasks, page) {
         if (page == Page.Calendar) state.visibleTasks().filter { it.dueAt != null }.sortedBy { it.dueAt }.groupBy { it.dueAt!!.day() }
         else emptyMap()
@@ -86,9 +97,10 @@ internal fun TaskPage(page: Page, list: TaskList?, state: AppState, store: TaskS
     }
     Column(Modifier.fillMaxSize()) {
         if (page == Page.Search) {
-            KuiInput(search, { search = it }, Modifier.fillMaxWidth().padding(bottom = 12.dp), placeholder = "搜索标题、备注或标签",
+            KuiInput(search, onSearchChange, Modifier.fillMaxWidth().padding(bottom = 12.dp).trackTextFocus().focusRequester(searchRequester),
+                placeholder = "搜索标题、备注或标签",
                 leadingIcon = { KuiIcon(KuiIcons.Search, null) },
-                trailingIcon = if (search.isEmpty()) null else ({ Action("清空搜索", KuiIcons.X) { search = "" } }))
+                trailingIcon = if (search.isEmpty()) null else ({ Action("清空搜索", KuiIcons.X) { onSearchChange("") } }))
         }
         ScrollingList(Modifier.weight(1f)) {
             if (page == Page.Calendar) item("calendar") {
@@ -124,14 +136,19 @@ internal fun TaskPage(page: Page, list: TaskList?, state: AppState, store: TaskS
                 if (section.collapsible && !expanded) continue
                 items(section.tasks, key = { it.id }) { task ->
                     TaskRow(task, if (list == null) lists[task.listId]?.name else null, now, page,
-                        open = { open(task.id) }, toggle = { store.toggleComplete(task.id) }, delete = { deleting = task })
+                        open = { open(task.id) },
+                        toggle = { if (undo != null) undo.toggleComplete(task) else store.toggleComplete(task.id) },
+                        delete = { deleting = task })
                     KuiSeparator()
                 }
             }
         }
         if (page in listOf(Page.Today, Page.Lists, Page.Calendar, Page.Upcoming)) {
             Box(Modifier.fillMaxWidth().kuiToastsAbove().padding(top = 12.dp, bottom = if (wide) 24.dp else 12.dp)) {
-                AddInput(if (wide) "添加任务，试试：明天 9:00 交房租 !高 #家 @生活" else "添加任务，如 明天 9:00 交租 !高 #家", true) { text ->
+                AddInput(
+                    if (wide) "添加任务，试试：明天 9:00 交房租 !高 #家 @生活" else "添加任务，如 明天 9:00 交租 !高 #家",
+                    primary = true, multiline = true, focusTick = quickAddFocus,
+                ) { text ->
                     val day = when (page) {
                         Page.Lists -> null
                         Page.Calendar -> selected
@@ -154,7 +171,7 @@ internal fun TaskPage(page: Page, list: TaskList?, state: AppState, store: TaskS
     }
     deleting?.let { task ->
         DeleteConfirmation("删除「${task.title}」？", "任务及所有子任务都会删除。", { deleting = null }) {
-            store.deleteTask(task.id)
+            if (undo != null) undo.deleteTask(task) else store.deleteTask(task.id)
             deleting = null
         }
     }
@@ -173,6 +190,7 @@ internal val priorities = listOf("无", "低", "中", "高")
 @Composable
 private fun TaskRow(task: Task, listName: String?, now: Long, page: Page, open: () -> Unit, toggle: () -> Unit, delete: () -> Unit) {
     val colors = LocalKuiColors.current
+    val clipboard = LocalClipboardManager.current
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = open), verticalAlignment = Alignment.CenterVertically) {
         TaskCheck(task, toggle)
@@ -208,6 +226,7 @@ private fun TaskRow(task: Task, listName: String?, now: Long, page: Page, open: 
             KuiDropdownMenuContent {
                 KuiMenuItem(if (task.completed) "取消完成" else "完成", toggle)
                 KuiMenuItem("编辑任务", open)
+                KuiMenuItem("复制标题", { clipboard.setText(AnnotatedString(task.title)) })
                 KuiMenuItem("删除任务", delete, destructive = true)
             }
         }

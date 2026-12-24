@@ -1,12 +1,15 @@
 package dev.kui.tasks
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.unit.dp
 import dev.kui.ui.components.calendar.LocalKuiDateLocale
 import dev.kui.ui.components.icon.*
@@ -14,23 +17,44 @@ import dev.kui.ui.components.separator.KuiSeparator
 import dev.kui.ui.components.separator.KuiSeparatorOrientation
 import dev.kui.ui.components.tabbar.KuiTabBar
 import dev.kui.ui.components.tabbar.KuiTabBarItem
+import dev.kui.ui.components.text.KuiText
+import dev.kui.ui.components.text.KuiTextVariant
 import dev.kui.ui.components.toast.KuiToaster
+import dev.kui.ui.components.toast.KuiToasterState
+import dev.kui.ui.components.toast.LocalKuiToaster
+import dev.kui.ui.components.toast.rememberKuiToasterState
 import dev.kui.ui.theme.*
 import kotlinx.coroutines.delay
 
 @Composable
-fun App(store: TaskStore = rememberTaskStore()) {
+fun App(
+    store: TaskStore = rememberTaskStore(),
+    desktopHost: DesktopHost? = null,
+    sharedToaster: KuiToasterState? = null,
+) {
     val state by store.state.collectAsState()
     val appearance = when (state.themeMode) {
         "dark" -> KuiAppearance.Dark
         "light" -> KuiAppearance.Light
         else -> KuiAppearance.System
     }
+    val fallbackToaster = rememberKuiToasterState()
+    val toasterState = sharedToaster ?: fallbackToaster
     KuiTheme(appearance = appearance, controlSizes = KuiControlSizes.Touch) {
-        CompositionLocalProvider(LocalKuiDateLocale provides chineseLocale) {
-            KuiToaster {
+        CompositionLocalProvider(
+            LocalKuiDateLocale provides chineseLocale,
+            LocalDesktopHost provides desktopHost,
+        ) {
+            KuiToaster(state = toasterState) {
+                val toaster = LocalKuiToaster.current
+                if (desktopHost != null) {
+                    LaunchedEffect(desktopHost, store) {
+                        desktopHost.reminderLoop?.invoke(store, toaster)
+                    }
+                }
                 BoxWithConstraints(Modifier.fillMaxSize().background(LocalKuiColors.current.background).safeDrawingPadding()) {
-                    Workspace(state, store, maxWidth >= 720.dp)
+                    Workspace(state, store, maxWidth >= 720.dp, desktopHost)
+                    if (desktopHost?.dragging == true) DropOverlay()
                 }
             }
         }
@@ -44,12 +68,16 @@ internal enum class Page(val label: String, val icon: ImageVector) {
 }
 
 @Composable
-private fun Workspace(state: AppState, store: TaskStore, wide: Boolean) {
+private fun Workspace(state: AppState, store: TaskStore, wide: Boolean, desktopHost: DesktopHost?) {
     var page by rememberSaveable { mutableStateOf(Page.Today) }
     var listId by rememberSaveable { mutableStateOf<String?>(null) }
     var settingsFrom by rememberSaveable { mutableStateOf(Page.Lists) }
     var detail by rememberSaveable { mutableStateOf<String?>(null) }
     var editorId by rememberSaveable { mutableStateOf<String?>(null) }
+    var search by rememberSaveable { mutableStateOf("") }
+    var quickAddFocus by remember { mutableIntStateOf(0) }
+    var searchFocus by remember { mutableIntStateOf(0) }
+    var showShortcuts by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(nowMillis()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -58,6 +86,10 @@ private fun Workspace(state: AppState, store: TaskStore, wide: Boolean) {
         }
     }
     val sync = rememberSync(store, state)
+    val toaster = LocalKuiToaster.current
+    val undo = remember(store, desktopHost, toaster) {
+        if (desktopHost != null) UndoController(store, toaster) else null
+    }
     val lists = remember(state.lists) { state.visibleLists() }
     val list = lists.find { it.id == listId }
     val task = state.tasks.find { it.id == detail && !it.deleted }
@@ -67,6 +99,82 @@ private fun Workspace(state: AppState, store: TaskStore, wide: Boolean) {
         listId = id
     }
     fun create() { editorId = "" }
+    fun requestQuickAdd() {
+        val available = when (page) {
+            Page.Today, Page.Upcoming, Page.Calendar -> true
+            Page.Lists -> list != null
+            else -> false
+        }
+        if (!available) navigate(Page.Today, null)
+        quickAddFocus += 1
+    }
+    fun requestSearch() {
+        navigate(Page.Search, null)
+        searchFocus += 1
+    }
+
+    val quickAddRequest = desktopHost?.quickAddRequest ?: 0
+    LaunchedEffect(quickAddRequest) {
+        if (desktopHost != null && quickAddRequest > 0) requestQuickAdd()
+    }
+    val locateTaskId = desktopHost?.locateTaskId
+    LaunchedEffect(locateTaskId) {
+        val target = locateTaskId ?: return@LaunchedEffect
+        if (store.state.value.visibleTasks().any { it.id == target }) detail = target
+        desktopHost.locateTaskId = null
+    }
+
+    val overlayOpen = task != null || editorId != null || showShortcuts
+    fun handleDesktopShortcut(event: KeyEvent): Boolean {
+        if (event.type != KeyEventType.KeyDown) return false
+        val action = shortcutAction(
+            event.key, event.isCtrlPressed, event.isMetaPressed, event.isShiftPressed, event.isAltPressed,
+        ) ?: return false
+        return when (action) {
+            ShortcutAction.Help -> {
+                if (task != null || editorId != null) return false
+                showShortcuts = !showShortcuts
+                true
+            }
+            ShortcutAction.Close -> when {
+                showShortcuts -> { showShortcuts = false; true }
+                task != null -> { detail = null; true }
+                editorId != null -> { editorId = null; true }
+                page == Page.Search && search.isNotEmpty() -> { search = ""; true }
+                else -> false
+            }
+            ShortcutAction.CompleteDetail -> {
+                if (task == null) return false
+                if (undo != null) undo.toggleComplete(task) else store.toggleComplete(task.id)
+                detail = null
+                true
+            }
+            ShortcutAction.Undo -> if (desktopHost?.hasTextFocus == true) false else undo?.undo() == true
+            else -> {
+                if (overlayOpen) return false
+                when (action) {
+                    ShortcutAction.QuickAdd -> requestQuickAdd()
+                    ShortcutAction.Search -> requestSearch()
+                    ShortcutAction.Today -> navigate(Page.Today, null)
+                    ShortcutAction.Upcoming -> navigate(Page.Upcoming, null)
+                    ShortcutAction.Calendar -> navigate(Page.Calendar, null)
+                    ShortcutAction.Lists -> navigate(Page.Lists, null)
+                    ShortcutAction.SearchPage -> requestSearch()
+                    else -> return false
+                }
+                true
+            }
+        }
+    }
+    SideEffect {
+        if (desktopHost != null) desktopHost.shortcutHandler = ::handleDesktopShortcut
+    }
+    DisposableEffect(desktopHost) {
+        onDispose {
+            if (desktopHost != null) desktopHost.shortcutHandler = null
+        }
+    }
+
     Row(Modifier.fillMaxSize()) {
         if (wide) {
             Navigation(state, now, page, list, true, ::navigate, ::create)
@@ -78,10 +186,17 @@ private fun Workspace(state: AppState, store: TaskStore, wide: Boolean) {
                     PageHeader(page, list, now, wide, if (page == Page.Settings) settingsFrom else Page.Lists,
                         ::navigate, ::create, { editorId = listId }, store)
                     when {
-                        page == Page.Settings -> Settings(state, store, sync)
+                        page == Page.Settings -> Settings(
+                            state, store, sync, desktopHost, onShowShortcuts = { showShortcuts = true },
+                        )
                         page == Page.Lists && list == null -> Navigation(state, now, page, null, false, ::navigate, ::create)
                         else -> key(page, list?.id) {
-                            TaskPage(page, list, state, store, now, wide) { detail = it }
+                            TaskPage(
+                                page, list, state, store, now, wide,
+                                search = search, onSearchChange = { search = it },
+                                quickAddFocus = quickAddFocus, searchFocus = searchFocus,
+                                undo = undo, open = { detail = it },
+                            )
                         }
                     }
                 }
@@ -110,6 +225,26 @@ private fun Workspace(state: AppState, store: TaskStore, wide: Boolean) {
         }
     }
     if (task != null) key(task.id) {
-        TaskDetails(task, state, store, now, wide) { detail = null }
+        TaskDetails(task, state, store, now, wide, undo) { detail = null }
+    }
+    if (showShortcuts) ShortcutsDialog { showShortcuts = false }
+}
+
+@Composable
+private fun DropOverlay() {
+    val colors = LocalKuiColors.current
+    Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.fillMaxSize()
+                .background(colors.background, RoundedCornerShape(12.dp))
+                .border(2.dp, colors.primary, RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                KuiIcon(KuiIcons.ListChecks, null, size = 28.dp, color = colors.primary)
+                KuiText("松开以导入", variant = KuiTextVariant.Title)
+                Hint("支持 .json 备份、.md / .txt 文件或文本任务，每行一条（最多 $MAX_DROP_TASKS 条）")
+            }
+        }
     }
 }

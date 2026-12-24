@@ -30,8 +30,16 @@ import dev.kui.ui.theme.LocalKuiColors
 private val repeatOptions = linkedMapOf("" to "无", "daily" to "每天", "weekly" to "每周", "monthly" to "每月")
 
 @Composable
-internal fun TaskDetails(task: Task, state: AppState, store: TaskStore, now: Long, wide: Boolean, close: () -> Unit) {
+internal fun TaskDetails(
+    task: Task, state: AppState, store: TaskStore, now: Long, wide: Boolean,
+    undo: UndoController?, close: () -> Unit,
+) {
     var deleting by remember { mutableStateOf<Task?>(null) }
+    fun toggleAndClose() {
+        val current = store.state.value.tasks.find { it.id == task.id && !it.deleted } ?: return
+        if (undo != null) undo.toggleComplete(current) else store.toggleComplete(current.id)
+        close()
+    }
     // Resolve each edit against the latest snapshot, including changes made between recompositions.
     fun update(change: Task.() -> Task) {
         val current = store.state.value.tasks.find { it.id == task.id && !it.deleted } ?: return
@@ -46,7 +54,9 @@ internal fun TaskDetails(task: Task, state: AppState, store: TaskStore, now: Lon
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 220.dp)) {
                 items(children, key = { it.id }) { child ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        TaskCheck(child) { store.toggleComplete(child.id) }
+                        TaskCheck(child) {
+                            if (undo != null) undo.toggleComplete(child) else store.toggleComplete(child.id)
+                        }
                         KuiText(child.title, Modifier.weight(1f), color = if (child.completed) LocalKuiColors.current.mutedForeground else LocalKuiColors.current.foreground)
                         Action("删除子任务", KuiIcons.Trash) { deleting = child }
                     }
@@ -65,7 +75,7 @@ internal fun TaskDetails(task: Task, state: AppState, store: TaskStore, now: Lon
                 KuiText("删除", color = LocalKuiColors.current.destructive)
             }
             Spacer(Modifier.weight(1f))
-            KuiButton({ store.toggleComplete(task.id); close() }) {
+            KuiButton(::toggleAndClose) {
                 KuiButtonText(if (task.completed) "取消完成" else "完成任务")
             }
         }
@@ -92,7 +102,7 @@ internal fun TaskDetails(task: Task, state: AppState, store: TaskStore, now: Lon
     }
     deleting?.let { target ->
         DeleteConfirmation("删除「${target.title}」？", "任务及所有子任务都会删除。", { deleting = null }) {
-            store.deleteTask(target.id)
+            if (undo != null) undo.deleteTask(target) else store.deleteTask(target.id)
             deleting = null
             if (target.id == task.id) close()
         }
@@ -114,9 +124,9 @@ private fun TaskFields(task: Task, lists: List<TaskList>, today: KuiDate, update
                 lastTitle = text.trim()
                 update { copy(title = text) }
             }
-        }, Modifier.fillMaxWidth(), placeholder = "任务标题", isError = title.isBlank(), errorDescription = "标题不能为空")
+        }, Modifier.fillMaxWidth().trackTextFocus(), placeholder = "任务标题", isError = title.isBlank(), errorDescription = "标题不能为空")
         if (title.isBlank()) Hint("标题不能为空，将保留原有标题")
-        KuiTextarea(task.notes, { update { copy(notes = it) } }, Modifier.fillMaxWidth(), placeholder = "添加备注", minLines = 2, maxLines = 5)
+        KuiTextarea(task.notes, { update { copy(notes = it) } }, Modifier.fillMaxWidth().trackTextFocus(), placeholder = "添加备注", minLines = 2, maxLines = 5)
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         KuiLabel("清单", Modifier.width(72.dp))

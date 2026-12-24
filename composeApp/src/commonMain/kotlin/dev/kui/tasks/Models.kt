@@ -47,6 +47,7 @@ data class AppState(
     val lastSyncAt: Long = 0,
     val themeMode: String = "system",
     val themeAccent: String = "neutral",
+    val closeToTray: Boolean = true,
 ) {
     fun visibleLists() = lists.filterNot { it.deleted }.sortedBy { it.order }
     fun visibleTasks() = tasks.filterNot { it.deleted }.sortedBy { it.order }

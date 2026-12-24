@@ -9,7 +9,15 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import dev.kui.ui.components.alertdialog.KuiAlertDialog
@@ -20,6 +28,7 @@ import dev.kui.ui.components.input.KuiInput
 import dev.kui.ui.components.scrollarea.KuiScrollArea
 import dev.kui.ui.components.text.KuiText
 import dev.kui.ui.components.text.KuiTextVariant
+import dev.kui.ui.components.textarea.KuiTextarea
 import dev.kui.ui.theme.LocalKuiColors
 
 @Composable
@@ -41,21 +50,54 @@ internal fun ScrollingList(modifier: Modifier = Modifier, content: LazyListScope
 }
 
 @Composable
-internal fun AddInput(placeholder: String, primary: Boolean = false, add: (String) -> Boolean) {
+internal fun AddInput(
+    placeholder: String,
+    primary: Boolean = false,
+    multiline: Boolean = false,
+    focusTick: Int = 0,
+    add: (String) -> Boolean,
+) {
     var draft by rememberSaveable { mutableStateOf("") }
     var invalid by rememberSaveable { mutableStateOf(false) }
+    val focusRequester = remember { FocusRequester() }
     fun submit() {
         if (draft.isBlank()) return
         invalid = !add(draft.trim())
         if (!invalid) draft = ""
     }
+    LaunchedEffect(focusTick) {
+        if (focusTick > 0) runCatching { focusRequester.requestFocus() }
+    }
     Column {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            KuiInput(
-                draft, { draft = it; invalid = false }, Modifier.weight(1f), placeholder = placeholder,
-                isError = invalid, errorDescription = "请输入标题",
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), onKeyboardAction = { submit() },
-            )
+            if (multiline) {
+                KuiTextarea(
+                    draft, { draft = it; invalid = false },
+                    Modifier.weight(1f).trackTextFocus().focusRequester(focusRequester).onPreviewKeyEvent { event ->
+                        val enter = event.key == Key.Enter || event.key == Key.NumPadEnter
+                        if (!enter) return@onPreviewKeyEvent false
+                        if (event.isShiftPressed) {
+                            if (event.type == KeyEventType.KeyDown) {
+                                draft += "\n"
+                                invalid = false
+                            }
+                            true
+                        } else {
+                            if (event.type == KeyEventType.KeyDown) submit()
+                            true
+                        }
+                    },
+                    placeholder = placeholder, isError = invalid, errorDescription = "请输入标题",
+                    minLines = 1, maxLines = 4,
+                )
+            } else {
+                KuiInput(
+                    draft, { draft = it; invalid = false },
+                    Modifier.weight(1f).trackTextFocus().focusRequester(focusRequester), placeholder = placeholder,
+                    isError = invalid, errorDescription = "请输入标题",
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), onKeyboardAction = { submit() },
+                )
+            }
             KuiIconButton(
                 "添加", ::submit, enabled = draft.isNotBlank(),
                 variant = if (primary) KuiIconButtonVariant.Default else KuiIconButtonVariant.Outline,

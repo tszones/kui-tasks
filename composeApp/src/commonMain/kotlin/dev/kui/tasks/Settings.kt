@@ -12,7 +12,9 @@ import dev.kui.ui.components.icon.*
 import dev.kui.ui.components.input.KuiInput
 import dev.kui.ui.components.select.KuiSelect
 import dev.kui.ui.components.separator.KuiSeparator
+import dev.kui.ui.components.switch.KuiSwitch
 import dev.kui.ui.components.text.KuiText
+import dev.kui.ui.components.toast.LocalKuiToaster
 import dev.kui.ui.components.text.KuiTextVariant
 import dev.kui.ui.theme.LocalKuiColors
 import io.ktor.client.plugins.ResponseException
@@ -93,8 +95,12 @@ internal fun rememberSync(store: TaskStore, state: AppState): SyncController {
 }
 
 @Composable
-internal fun Settings(state: AppState, store: TaskStore, sync: SyncController) {
+internal fun Settings(
+    state: AppState, store: TaskStore, sync: SyncController,
+    desktop: DesktopHost? = null, onShowShortcuts: (() -> Unit)? = null,
+) {
     val uri = LocalUriHandler.current
+    val toaster = LocalKuiToaster.current
     var key by remember { mutableStateOf("") }
     ScrollingList {
         item {
@@ -107,6 +113,58 @@ internal fun Settings(state: AppState, store: TaskStore, sync: SyncController) {
                 }
             }
             KuiSeparator(Modifier.padding(vertical = 16.dp))
+        }
+        if (desktop != null) {
+            item {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    KuiText("桌面", variant = KuiTextVariant.Title)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            KuiText("关闭窗口时最小化到托盘", variant = KuiTextVariant.Label)
+                            Hint(
+                                if (desktop.trayAvailable) "点击关闭按钮会隐藏到系统托盘；Ctrl+Q 或托盘菜单可退出。"
+                                else "当前环境没有可用的系统托盘，关闭窗口会直接退出。",
+                            )
+                        }
+                        KuiSwitch(
+                            checked = state.closeToTray,
+                            onCheckedChange = { store.setCloseToTray(it) },
+                            enabled = desktop.trayAvailable,
+                        )
+                    }
+                    Hint("桌面提醒已启用 · 到点发送系统通知，完成后不再提醒")
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        KuiButton({ desktop.exportBackup(store, toaster) }, variant = KuiButtonVariant.Outline) {
+                            KuiButtonText("导出 JSON 备份")
+                        }
+                        KuiButton({ desktop.exportMarkdown(store, toaster) }, variant = KuiButtonVariant.Outline) {
+                            KuiButtonText("导出 Markdown")
+                        }
+                        KuiButton({ desktop.importBackup(store, toaster) }, variant = KuiButtonVariant.Outline) {
+                            KuiButtonText("导入 JSON")
+                        }
+                    }
+                    Hint("JSON 备份包含全部任务、清单和同步设置，请妥善保管。导入按更新时间合并，不覆盖本地较新的任务。也可以把 .json、.md、.txt 文件或文本拖到窗口导入。")
+                    KuiSeparator(Modifier.padding(vertical = 4.dp))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            KuiText("快捷键", variant = KuiTextVariant.Label)
+                            Hint("按 F1 可随时打开快捷键列表")
+                        }
+                        KuiButton(
+                            { onShowShortcuts?.invoke() },
+                            enabled = onShowShortcuts != null,
+                            variant = KuiButtonVariant.Ghost,
+                        ) {
+                            KuiButtonText("查看快捷键")
+                        }
+                    }
+                }
+                KuiSeparator(Modifier.padding(vertical = 16.dp))
+            }
         }
         item {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -126,7 +184,7 @@ internal fun Settings(state: AppState, store: TaskStore, sync: SyncController) {
                     Hint("更换同步码会将本地任务与新账号合并。")
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    KuiInput(key, { key = it }, Modifier.weight(1f), placeholder = "输入同步码绑定")
+                    KuiInput(key, { key = it }, Modifier.weight(1f).trackTextFocus(), placeholder = "输入同步码绑定")
                     KuiButton({ store.setSyncKey(key); key = "" }, enabled = !sync.busy && key.isNotBlank() && key.trim() != state.syncKey,
                         variant = KuiButtonVariant.Outline) { KuiButtonText("绑定") }
                 }

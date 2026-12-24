@@ -145,6 +145,50 @@ class TaskStore(private val local: LocalStore, private val clock: () -> Long = :
         if (trimmed != value.syncKey) commit(value.copy(syncKey = trimmed, lastSyncAt = 0))
     }
 
+    fun setCloseToTray(enabled: Boolean) {
+        if (enabled != value.closeToTray) commit(value.copy(closeToTray = enabled))
+    }
+
+    /** Merges a backup into local tasks and lists, keeping entities that are newer locally. */
+    internal fun importBackup(incoming: AppState): ImportSummary {
+        val merged = TaskTransfer.mergeImport(value, incoming, stamp = timestamp())
+        if (merged.state != value) commit(merged.state)
+        return merged.summary
+    }
+
+    /**
+     * Reverts entities changed by one completed action, but only when they still match the
+     * post-action snapshot. Other edits made in between are kept.
+     */
+    fun applyUndo(before: AppState, after: AppState) {
+        val current = value
+        val stamp = timestamp()
+        val beforeLists = before.lists.associateBy { it.id }
+        val afterLists = after.lists.associateBy { it.id }
+        val lists = current.lists.map { entity ->
+            val previous = beforeLists[entity.id]
+            val changed = afterLists[entity.id]
+            if (previous != null && changed != null && previous != changed && entity == changed) {
+                previous.copy(updatedAt = maxOf(stamp, entity.updatedAt + 1))
+            } else {
+                entity
+            }
+        }
+        val beforeTasks = before.tasks.associateBy { it.id }
+        val afterTasks = after.tasks.associateBy { it.id }
+        val tasks = current.tasks.map { entity ->
+            val previous = beforeTasks[entity.id]
+            val changed = afterTasks[entity.id]
+            if (previous != null && changed != null && previous != changed && entity == changed) {
+                previous.copy(updatedAt = maxOf(stamp, entity.updatedAt + 1))
+            } else {
+                entity
+            }
+        }
+        val next = current.copy(lists = lists, tasks = tasks)
+        if (next != current) commit(next)
+    }
+
     suspend fun sync(client: SyncClient) {
         val sent = value
         val result = client.sync(sent)

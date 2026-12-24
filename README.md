@@ -11,6 +11,9 @@ Plan today, organize projects, and bring your tasks to another device with a syn
 - **Themes:** system, light, and dark appearance.
 - **Android integration:** a home-screen widget, reminder notifications, and launcher shortcuts. Reminder dates can be edited in task details.
 - **Desktop window:** a custom Kui title bar, sidebar, resizable window, saved window geometry, `F11` to maximize/restore, and `Ctrl+Q` to quit.
+- **Desktop keyboard-first:** `Ctrl+N` opens quick add, `Ctrl+F` focuses search, `Ctrl+1` through `Ctrl+5` switch between Today, next 7 days, Calendar, Lists, and Search, `Enter` adds and `Shift+Enter` inserts a newline in quick add, `Ctrl+Enter` completes/uncompletes the open task, `Ctrl+Z` undoes the last completion or deletion, `Esc` closes overlays or clears search, and `F1` opens the shortcut list. Text editing keeps its own undo and letter keys while `Ctrl+N`/`Ctrl+F` still work inside fields.
+- **Desktop tray and reminders:** a system tray icon with show/hide, quick add, and quit; closing the window can minimize to the tray (enabled by default when a tray is available), while `Ctrl+Q` and tray quit always exit. Desktop reminders fire at `remindAt` through `TrayIcon.displayMessage`, Linux `notify-send`, or an in-app toast with the window brought forward; overdue reminders are shown once on startup and persisted in `~/.kui-tasks/reminders.json`.
+- **Desktop import, export, and drag-and-drop:** Settings exports a versioned JSON backup or a grouped Markdown checklist and imports JSON by merging task/list IDs with `updatedAt` (local newer tasks and local settings/sync binding are preserved). Dropping `.json`, `.md`/`.txt` files, or plain text on the window imports them; text lines use the quick-add parser, blank lines are skipped, and each drop is capped at 50 tasks. A simple drop hint appears while dragging. Task menus also copy the title.
 
 ## Screenshots
 
@@ -82,17 +85,39 @@ GitHub Actions builds the desktop installers and the Android debug APK (`.github
 
 Linux x64 was interactively validated for this release: the `.deb` was inspected, extracted, and its launcher and the jpackage app image were started under Xvfb, including the custom Kui title bar, `F11` maximize, and `Ctrl+Q` quit. The Windows and macOS installers are built by CI only and have not been installed or interactively validated; iOS has not been validated. See [desktop package validation](docs/VALIDATION.md#v011-desktop-package-validation).
 
+### Desktop shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| `Ctrl+N` | Focus quick add (navigates to Today when the current page has no quick add) |
+| `Ctrl+F` | Open Search and focus the search field |
+| `Ctrl+1` | Today |
+| `Ctrl+2` | Next 7 days |
+| `Ctrl+3` | Calendar |
+| `Ctrl+4` | Lists |
+| `Ctrl+5` | Search |
+| `Esc` | Close the open dialog/sheet, close shortcuts, or clear search |
+| `Enter` | Add the quick-add task |
+| `Shift+Enter` | Insert a newline in quick add |
+| `Ctrl+Enter` | Complete or uncomplete the task in the open task details |
+| `Ctrl+Z` | Undo the last completion or deletion (text fields keep text undo) |
+| `F1` | Open the shortcut list |
+| `F11` | Maximize or restore the window |
+| `Ctrl+Q` | Quit (does not minimize to tray) |
+
+The same shortcut list is available from **Settings → Shortcuts → View shortcuts** (`设置 → 快捷键 → 查看快捷键`). Desktop-only settings (close to tray, reminder status, backup export/import) appear in the Settings desktop section; when the system tray is unavailable, the app states that clearly, closes normally, and still uses in-app reminder fallbacks. Exported JSON backups include the sync code and all tasks, so store them safely; importing does not replace the local sync binding or theme.
+
 ### Sync
 
 Open Settings (`设置`) on the first device and choose Create sync code (`创建同步码`). Enter the same code on the second device and choose Bind (`绑定`). Binding merges local tasks with the account. A bound app syncs on startup and uploads changes after a short delay; use Sync now (`立即同步`) to fetch changes on an already open second device.
 
-The default API is **https://tasks.tszones.com**. A code grants access to its tasks, so keep it private; code recovery and rotation are not available in this release. Desktop state, including the code, is stored in `~/.kui-tasks/state.json`.
+The default API is **https://tasks.tszones.com**. A code grants access to its tasks, so keep it private; code recovery and rotation are not available in this release. Desktop state, including the code, is stored in `~/.kui-tasks/state.json`; window geometry is in `window.json` and fired reminder keys are in `reminders.json`.
 
 For local backend development and Cloudflare Worker + D1 deployment, see [server/README.md](server/README.md).
 
 ## Architecture and validation
 
-The shared Kotlin module contains the task store, date parser, sync client, and Kui interface. Android provides local storage, reminders, and widgets; desktop provides atomic file storage and the window shell. The backend is a Cloudflare Worker with D1 storage and timestamp-based conflict resolution.
+The shared Kotlin module contains the task store, date parser, sync client, desktop transfer/reminder logic, and Kui interface. Android provides local storage, reminder alarms, and widgets; desktop provides atomic file storage, the window shell, shortcuts, tray integration, reminder delivery, and import/export/drag-and-drop. The backend is a Cloudflare Worker with D1 storage and timestamp-based conflict resolution.
 
 - [Architecture, persistence, and sync protocol](docs/architecture.md)
 - [UI behavior](docs/ui.md)
@@ -105,7 +130,7 @@ Reproduce the clean Android build and shared/JVM tests:
 ./gradlew clean :composeApp:assembleDebug :composeApp:desktopTest
 ```
 
-The release run passed **41 client tests** and **17 production API checks**, plus interactive Linux desktop, API 35 Android emulator, and Huawei MatePad hardware checks (quick-add parsing, completion, task details). Launcher widget placement and vendor-specific notification delivery were not exercised on the tablet. Repeat rules are stored but do not generate recurring tasks, desktop reminders do not emit OS notifications, and share-to-app import is not implemented.
+The v0.1.0/v0.1.1 release records passed **41 client tests** and **17 production API checks**, plus interactive Linux desktop, API 35 Android emulator, and Huawei MatePad hardware checks. The current desktop additions bring the shared/JVM suite to **60 client tests** (`desktopTest`), including shortcut mapping, reminder scheduling/deduplication, import merge, Markdown export, drag-and-drop handlers, and undo. See [desktop capabilities validation](docs/VALIDATION.md#desktop-capabilities-validation-post-v011) for the Linux Xvfb checks and remaining untested paths (real system tray, OS notification click-through, native file dialog, real external drag gesture, Windows/macOS interactive runs). Repeat rules are stored but do not generate recurring tasks, and Android share-to-app import is not implemented.
 
 ## Built with Kui
 

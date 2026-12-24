@@ -168,3 +168,61 @@ Verified in the emulator by taps, keyboard input, screenshots, and the actual ap
 - Sync code recovery/rotation, periodic remote polling, and account pagination remain outside this release. See [backend scope](../server/README.md#scope-and-operations) for service limits.
 
 No client source fix was required during acceptance. The README and architecture documentation were corrected to describe the integrated UI, actual automatic/manual sync behavior, server change cursors, and platform limitations.
+
+---
+
+## Desktop capabilities validation (post-v0.1.1)
+
+Validated on **2026-12-24 UTC** on Linux x64, OpenJDK **17.0.21.1**, isolated Xvfb **1280 × 900** (`:99`), and isolated `-Duser.home=/tmp/kt-*` directories. Work was done on a branch on top of v0.1.1 main; no tag or release was created. Build commands:
+
+```sh
+./gradlew :composeApp:desktopTest :composeApp:assembleDebug :composeApp:packageUberJarForCurrentOS
+```
+
+Result: **BUILD SUCCESSFUL**. All **60 client tests** passed with zero failures/errors/skipped:
+
+| Suite | Tests |
+| --- | ---: |
+| QuickAddParserTest | 23 |
+| TaskStoreTest | 6 |
+| SyncMergeTest | 5 |
+| TaskPageTest | 3 |
+| SyncClientTest | 2 |
+| SyncControllerTest | 2 |
+| ShortcutMappingTest | 3 |
+| ReminderPlannerTest | 3 |
+| TaskTransferTest | 7 |
+| UndoTest | 4 |
+| DesktopDropTest | 2 |
+
+Android assembled successfully (`:composeApp:assembleDebug`). No file under `androidMain` was changed; `ReminderScheduler` and `ReminderReceiver` are untouched. Desktop-only behavior is gated by the optional `DesktopHost` passed from `Main.kt`, while Android calls `App()` with `desktopHost = null`.
+
+### Interactive Linux Xvfb checks
+
+The desktop uber JAR was launched with `java -Duser.home=/tmp/... -jar composeApp/build/compose/jars/KuiTasks-linux-x64-0.1.1.jar`, unset `DBUS_SESSION_BUS_ADDRESS` for fallback runs, and driven with `xdotool`; captures used Pillow's X11 screenshot support. Skiko logged the same Xvfb OpenGL fallback warning and rendered normally.
+
+- **Keyboard shortcuts:** `Ctrl+N` focused quick add from the main window; `Ctrl+F` opened Search and focused the field; typing `Line` filtered results, `Esc` cleared the field and restored `全部任务`. `Ctrl+1`, `Ctrl+2`, `Ctrl+3`, `Ctrl+4`, and `Ctrl+5` showed Today, next 7 days, Calendar, Lists, and Search respectively. `F1` opened the full shortcut dialog (all 15 entries visible) and `Esc` closed it. `F11` maximized/restored the window and `Ctrl+Q` exited the process.
+- **Quick add keys:** in the multi-line quick add field, typing `First`, `Shift+Enter`, `Second` rendered a real two-line draft, and `Enter` created the task `First Second` through `QuickAddParser`. A plain `Enter` after text submits; blank drafts do nothing.
+- **Task details and undo:** clicking a task opened details; `Ctrl+Enter` completed it, closed details, and showed a toast `已完成「Export task updated」` with a `撤销` button. `Ctrl+Z` from the non-text window restored it to incomplete. Typing `draft` in quick add and pressing `Ctrl+Z` removed the draft text without undoing the completed task, confirming the text-focus guard. Unit tests also cover undo after deletion, recursive child restore, and preserving edits made after the action.
+- **Desktop Settings UI:** dark wide and light narrow (`480 × 760`) captures show the desktop section with close-to-tray row, `桌面提醒已启用`, the three export/import buttons, backup warning text, and the shortcut entry. Under Xvfb the tray row explained that no tray is available and disabled the switch; closed-window behavior still exited normally. Light/dark and narrow/wide layouts did not clip or crash. Captures committed:
+
+| Capture | Resolution |
+| --- | --- |
+| [Desktop capabilities, dark](screenshots/desktop-settings-capabilities-dark.png) | 1280 × 900 |
+| [Desktop capabilities, narrow light](screenshots/desktop-settings-capabilities-narrow-light.png) | 1280 × 900 (480 × 760 window) |
+| [Shortcut dialog](screenshots/desktop-shortcuts.png) | 1280 × 900 |
+| [Reminder fallback toast](screenshots/desktop-reminder-toast.png) | 1280 × 900 |
+
+- **Import/export in the UI:** with `KUI_TASKS_EXPORT_PATH=/tmp/kt-export.json`, clicking `导出 JSON 备份` wrote a pretty-printed document containing `"app": "Kui Tasks"`, `"schemaVersion": 1`, `exportedAt`, and the full `state`; a success toast showed the file name. With `KUI_TASKS_EXPORT_PATH=/tmp/kt-export.md`, clicking `导出 Markdown` wrote `# Kui Tasks`, grouped `## 收集箱`, and `- [ ] Export task updated` / `- [ ] Imported task`. With `KUI_TASKS_IMPORT_PATH=/tmp/bad.json` (`{broken`), clicking `导入 JSON` showed an error toast (`导入失败 / 文件格式无效或已损坏，本地数据未改动。`) and left the saved task count at 1. With a valid backup that updated one existing task to a newer `updatedAt` and added one task, clicking `导入 JSON` produced 2 tasks (`Export task updated` with high priority and `Imported task`) with a summary toast. Local-newer preservation, local settings/sync-key preservation, future schema rejection, and cycle/orphan sanitization are covered by `TaskTransferTest`.
+- **Reminders fallback:** seeded state contained an overdue pending reminder, a future reminder 60 seconds ahead, an already completed past reminder, and a deleted past reminder. On launch the overdue reminder fired once (`Kui Tasks reminder fired: remind-overdue`, `delivered in app`), showed `提醒：Overdue reminder` with a `查看` action, wrote its `(taskId, remindAt)` key to `~/.kui-tasks/reminders.json`, and left the completed/deleted tasks silent. At +60 s the future reminder fired once and showed `提醒：Future reminder`; clicking `查看` opened that task's details. Relaunching with the same home produced no duplicate reminder logs and preserved both keys. Unit tests cover future/deleted/completed filtering, persisted-key dedupe, and a changed `remindAt` firing a new key.
+- **Linux `notify-send` branch:** with a stub `notify-send` first in `PATH` and a fake `DBUS_SESSION_BUS_ADDRESS`, the overdue reminder logged `delivered via notify-send` and the stub recorded `--app-name=Kui Tasks Kui Tasks 提醒 Notify send task`; no in-app toast was used. The real notification-daemon display was not tested.
+- **Tray-unavailable path:** `SystemTray.isSupported()` was false under Xvfb; the app launched normally, Settings showed the no-tray hint, the title-bar close button exited, and `Ctrl+Q` exited. `SystemTray`/`TrayIcon` creation is wrapped to return null instead of throwing.
+
+### Drag-and-drop and remaining limits
+
+- `DesktopDropTest` directly calls `DesktopTransfer.handleDrop` with real `Transferable` string/file flavors: plain text lines are parsed by `QuickAddParser` (priority, tags, list hint), blank lines are skipped, 55 lines are capped to 50 tasks, `.json` backup + `.txt` files import together, and corrupt JSON/unsupported `.csv` files report failure without crashing. The AWT `DropTarget` is attached to the Compose window at startup without error, and the drop overlay was inspected with a temporary local trigger (not committed; final code only shows it from drag events).
+- Real external file drag-and-drop via `xdotool` was not reliably simulated, so the native drag gesture/hover/leave path and drop overlay during a real drag remain untested.
+- **System tray with a real tray:** the tray icon/menu (show/hide window, quick add, quit), left-click toggling, closing the window to the tray when `closeToTray` is on, and tray `TrayIcon.displayMessage` notification rendering/click-to-locate were not exercised under Xvfb (no tray). Under a real tray, `Ctrl+Q`/tray quit must still exit; code uses `exitApplication()` and removes the tray icon. Windows/macOS tray behavior is unverified.
+- **Native file chooser:** the AWT `FileDialog` path was not opened during Xvfb validation because `KUI_TASKS_EXPORT_PATH` / `KUI_TASKS_IMPORT_PATH` overrides were used; the file chooser dialogs and cancellation path remain unverified interactively.
+- Windows and macOS were not interactively validated for these new desktop features; only Linux Xvfb was. CI builds remain the check for other platforms.
+- Android reminders were not changed and no new Android device/emulator run was performed for this desktop-focused change; the prior v0.1.1 Android acceptance record remains historical.

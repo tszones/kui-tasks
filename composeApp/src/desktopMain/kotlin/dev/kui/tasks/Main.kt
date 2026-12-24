@@ -80,6 +80,7 @@ fun main() = application {
     )
 
     var maximized by remember { mutableStateOf(saved.maximized) }
+    var windowVisible by remember { mutableStateOf(true) }
     // Physical pixels of the last floating (not maximized) window bounds.
     var floatingBounds by remember { mutableStateOf(Rectangle()) }
     var density by remember { mutableStateOf(1f) }
@@ -140,6 +141,7 @@ fun main() = application {
     }
 
     fun showWindowNow(window: ComposeWindow) {
+        windowVisible = true
         if (window.extendedState and Frame.ICONIFIED != 0) {
             window.extendedState = window.extendedState and Frame.ICONIFIED.inv()
         }
@@ -155,14 +157,22 @@ fun main() = application {
 
     fun hideWindow() {
         val window = windowRef.value ?: return
-        EventQueue.invokeLater { window.isVisible = false }
+        EventQueue.invokeLater {
+            windowVisible = false
+            window.isVisible = false
+        }
     }
 
     fun toggleWindow() {
         val window = windowRef.value ?: return
         EventQueue.invokeLater {
             val visible = window.isVisible && window.extendedState and Frame.ICONIFIED == 0
-            if (visible) window.isVisible = false else showWindowNow(window)
+            if (visible) {
+                windowVisible = false
+                window.isVisible = false
+            } else {
+                showWindowNow(window)
+            }
         }
     }
 
@@ -203,6 +213,7 @@ fun main() = application {
     Window(
         onCloseRequest = ::requestClose,
         state = windowState,
+        visible = windowVisible,
         title = WINDOW_TITLE,
         undecorated = true,
         transparent = false,

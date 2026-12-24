@@ -1,0 +1,7 @@
+{
+  "version": "0.9.0",
+  "files": {
+    "ui/components/text/KuiText.kt": "504e62ab5105da7b9a68f689ed4e72f40e96f48d2f306b4cb456007d9bc3cf73",
+    "ui/components/text/KuiTextVariant.kt": "e8c667094d6cb6224d1c01c18e439424aa968e3dc8955c53bf0b94858fcfa1e7"
+  }
+}

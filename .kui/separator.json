@@ -1,0 +1,7 @@
+{
+  "version": "0.9.0",
+  "files": {
+    "ui/components/separator/KuiSeparator.kt": "517b428253e8eedd4d7a98266b500336e67221f04977108277c06d2b86220a34",
+    "ui/components/separator/KuiSeparatorOrientation.kt": "85dbe6b3d4d5958b9f11bd79ef11b9264ebb2610aec60c51073c9a811b6924be"
+  }
+}

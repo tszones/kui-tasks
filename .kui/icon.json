@@ -1,0 +1,7 @@
+{
+  "version": "0.9.0",
+  "files": {
+    "ui/components/icon/KuiIcon.kt": "9da6798c81a15bee4eb91f4ba47ded1394e6e8aae14d88643316fa13e0ae71fd",
+    "ui/components/icon/KuiIcons.kt": "9102ca8097a9d4d74f06bb431e9bdeac75c4552c7276f46062def17efd4e7d3f"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "version": "0.9.0",
+  "files": {
+    "ui/components/drawer/KuiDrawer.kt": "904925033d96f653e2c9f1f26de224415ac1b1824ed96f6f55d6d3ae855acd33",
+    "ui/components/drawer/KuiDrawerState.kt": "789251b40c36e4a50413a962759343567242a0e1b0d0c12b82b2a9bc4339bedd"
+  }
+}

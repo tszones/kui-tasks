@@ -1,0 +1,8 @@
+{
+  "version": "0.9.0",
+  "files": {
+    "ui/components/toast/KuiToastPosition.kt": "2ab6b0e094eedd9335efcb3e6b0010cac21136b72807ec18dba343de10371801",
+    "ui/components/toast/KuiToaster.kt": "4eca1cb9699e3377b3a77b15734474e9655430b006eb3b9531c93d35837d380a",
+    "ui/components/toast/KuiToasterState.kt": "20abf2eb096fc6794852c6d3ae221b5d75bb6d03266d6e28c3cb97a91e397ec4"
+  }
+}

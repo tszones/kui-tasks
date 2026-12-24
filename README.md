@@ -73,28 +73,14 @@ Alternatively, run the app from source:
 ./gradlew :composeApp:run
 ```
 
-Or download the desktop JAR for your platform from the same release and run it with Java 17 or newer:
-
-- Linux x64: `KuiTasks-0.1.1-linux-x64.jar`
-- Windows x64: `KuiTasks-0.1.1-windows-x64.jar`
-- macOS x64 (Intel): `KuiTasks-0.1.1-macos-x64.jar`
-- macOS arm64 (Apple silicon): `KuiTasks-0.1.1-macos-arm64.jar`
+GitHub Actions builds the desktop installers and the Android debug APK (`.github/workflows/release.yml`); releases publish only those native installers and the APK. Build the installer for your current OS with:
 
 ```sh
-java -jar KuiTasks-0.1.1-linux-x64.jar
-```
-
-Each JAR includes application dependencies and native libraries for its platform; Java must be installed separately. GitHub Actions builds all desktop platforms and the Android debug APK (`.github/workflows/release.yml`). Build a desktop JAR or the native installer for your current OS with:
-
-```sh
-./gradlew :composeApp:packageUberJarForCurrentOS
-# composeApp/build/compose/jars/
-
 ./gradlew :composeApp:packageDistributionForCurrentOS
 # composeApp/build/compose/binaries/main/{deb,msi,dmg}/
 ```
 
-Linux x64 was interactively validated for this release: the `.deb` was inspected, extracted, and its launcher and the jpackage app image were started under Xvfb, including the custom Kui title bar, `F11` maximize, and `Ctrl+Q` quit. The Windows and macOS installers and JARs are built by CI only and have not been installed or interactively validated; iOS has not been validated. See [desktop package validation](docs/VALIDATION.md#v011-desktop-package-validation).
+Linux x64 was interactively validated for this release: the `.deb` was inspected, extracted, and its launcher and the jpackage app image were started under Xvfb, including the custom Kui title bar, `F11` maximize, and `Ctrl+Q` quit. The Windows and macOS installers are built by CI only and have not been installed or interactively validated; iOS has not been validated. See [desktop package validation](docs/VALIDATION.md#v011-desktop-package-validation).
 
 ### Sync
 

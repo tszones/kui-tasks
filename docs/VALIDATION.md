@@ -7,7 +7,7 @@ Validated on **2026-12-24 UTC** on Linux x64 with OpenJDK **17.0.21.1** and Xvfb
 Build commands:
 
 ```sh
-./gradlew :composeApp:packageDistributionForCurrentOS :composeApp:packageUberJarForCurrentOS --no-daemon
+./gradlew :composeApp:packageDistributionForCurrentOS --no-daemon
 ./gradlew :composeApp:createDistributable --no-daemon
 ./gradlew :composeApp:desktopTest --no-daemon
 ```
@@ -17,8 +17,9 @@ Result: **BUILD SUCCESSFUL** for all three commands, and all **41 desktop/shared
 Artifacts produced locally:
 
 - `composeApp/build/compose/binaries/main/deb/kui-tasks_0.1.1-1_amd64.deb` (about 54 MB).
-- `composeApp/build/compose/jars/KuiTasks-linux-x64-0.1.1.jar` (about 39 MB).
 - `composeApp/build/compose/binaries/main/app/KuiTasks/` (the jpackage app image used by the installer).
+
+Release contents: the v0.1.1 release publishes only the native desktop installers (Linux `.deb`, Windows `.msi`, macOS x64/arm64 `.dmg`), the Android debug APK, and `SHA256SUMS` covering those five files. Desktop JARs are not published; the JAR assets that were initially attached to v0.1.1 were removed, and the release workflow no longer builds or uploads them. A desktop uber JAR was still built locally during acceptance; it is not a release artifact.
 
 Linux package checks:
 
@@ -47,6 +48,8 @@ CI-only platforms and limitations:
 ---
 
 # v0.1.0 acceptance record
+
+Note: the v0.1.0 release published only desktop JARs and an APK. The GitHub release has since been removed because desktop users should install the native packages shipped from v0.1.1 onward; the v0.1.0 git tag and this acceptance record remain for history.
 
 Validated on **2026-12-24 UTC**. Application code was built from `8291b18` (the UI and desktop shell merges); the release preparation changes documentation and screenshots only.
 

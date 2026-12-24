@@ -22,6 +22,9 @@ jobs:
         include:
           - { name: linux-x64, os: ubuntu-latest }
           - { name: windows-x64, os: windows-latest }
+          # macOS sets the CPU architecture, so each DMG needs a matching runner.
+          # macos-15 is arm64; macos-26-intel is the x86_64 (Intel) fallback label.
+          # If a label is retired, pick another arm64 / x86_64 macOS runner here.
           - { name: macos-x64, os: macos-26-intel }
           - { name: macos-arm64, os: macos-15 }
     runs-on: ${{ matrix.os }}
@@ -80,18 +83,13 @@ jobs:
           $wixBin | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
           "WIX_PATH=$wixBin" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           Write-Output "Using WiX Toolset at $wixBin"
-      - name: Build desktop uber JAR
-        run: ./gradlew :composeApp:packageUberJarForCurrentOS --no-daemon
-      - name: Build native desktop package
+      - name: Build native desktop installer
         run: ./gradlew :composeApp:packageDistributionForCurrentOS --no-daemon
       - name: Collect desktop artifacts
         run: |
-          ls composeApp/build/compose/jars/*.jar
           mkdir -p dist
           VERSION=$(sed -n 's/^val appVersion *= *"\([^"]*\)".*/\1/p' composeApp/build.gradle.kts | head -n 1)
           test -n "$VERSION"
-          jar=$(ls composeApp/build/compose/jars/*.jar | head -n 1)
-          cp "$jar" "dist/KuiTasks-${VERSION}-${{ matrix.name }}.jar"
           case "${{ matrix.name }}" in
             linux-x64) ext=deb ;;
             windows-x64) ext=msi ;;
@@ -103,6 +101,7 @@ jobs:
           echo "Found native installer: $installer"
           cp "$installer" "dist/KuiTasks-${VERSION}-${{ matrix.name }}.${ext}"
           ls -l dist
+          ! ls dist/*.jar >/dev/null 2>&1
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.name }}
@@ -188,5 +187,10 @@ jobs:
           elif [ -f "$NOTES" ]; then
             gh release edit "$TAG" --title "Kui Tasks ${TAG#v}" --notes-file "$NOTES"
           fi
+          # Releases ship only native installers and the Android APK; drop any
+          # desktop JAR assets left on the release by earlier workflow versions.
+          gh release view "$TAG" --json assets --jq '.assets[].name' | { grep '\.jar$' || true; } | while read -r name; do
+            gh release delete-asset "$TAG" "$name" --yes
+          done
           gh release upload "$TAG" dist/* --clobber
           gh release view "$TAG" --json assets --jq '.assets[] | [.name, .size] | @tsv'

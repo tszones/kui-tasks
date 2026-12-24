@@ -1,5 +1,7 @@
 package dev.kui.tasks
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -9,6 +11,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.unit.dp
 import dev.kui.ui.components.calendar.LocalKuiDateLocale
@@ -53,7 +57,17 @@ fun App(
                     }
                 }
                 BoxWithConstraints(Modifier.fillMaxSize().background(LocalKuiColors.current.background).safeDrawingPadding()) {
-                    Workspace(state, store, maxWidth >= 720.dp, desktopHost)
+                    val wide = maxWidth >= 720.dp
+                    val typography = LocalKuiTypography.current
+                    CompositionLocalProvider(
+                        LocalKuiControlSizes provides if (desktopHost != null && wide) KuiControlSizes.Default else KuiControlSizes.Touch,
+                        LocalKuiTypography provides if (wide) typography else typography.copy(
+                            body = typography.body.copy(fontSize = 15.sp, lineHeight = 22.sp),
+                            label = typography.label.copy(fontSize = 15.sp, lineHeight = 22.sp),
+                        ),
+                    ) {
+                        Workspace(state, store, wide, desktopHost)
+                    }
                     if (desktopHost?.dragging == true) DropOverlay()
                 }
             }
@@ -175,6 +189,13 @@ private fun Workspace(state: AppState, store: TaskStore, wide: Boolean, desktopH
         }
     }
 
+    val pageOpacity = remember { Animatable(1f) }
+    val motion = LocalKuiMotion.current
+    LaunchedEffect(page, listId) {
+        pageOpacity.snapTo(0f)
+        pageOpacity.animateTo(1f, tween(motion.baseMillis))
+    }
+    val spacing = LocalKuiSpacing.current
     Row(Modifier.fillMaxSize()) {
         if (wide) {
             Navigation(state, now, page, list, true, ::navigate, ::create)
@@ -182,7 +203,9 @@ private fun Workspace(state: AppState, store: TaskStore, wide: Boolean, desktopH
         }
         Column(Modifier.weight(1f).fillMaxHeight()) {
             Box(Modifier.weight(1f).fillMaxWidth().imePadding(), contentAlignment = Alignment.TopCenter) {
-                Column(Modifier.widthIn(max = 840.dp).fillMaxSize().padding(horizontal = if (wide) 32.dp else 16.dp)) {
+                Column(Modifier.widthIn(max = 1000.dp).fillMaxSize()
+                    .padding(horizontal = if (wide) spacing.xxl else spacing.lg)
+                    .graphicsLayer { alpha = pageOpacity.value }) {
                     PageHeader(page, list, now, wide, if (page == Page.Settings) settingsFrom else Page.Lists,
                         ::navigate, ::create, { editorId = listId }, store)
                     when {

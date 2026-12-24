@@ -1,5 +1,43 @@
 # Kui Tasks validation records
 
+## v0.2.0 visual refresh validation
+
+Validated on **2026-12-24 UTC**, Linux x64, OpenJDK 17, Android SDK/API 35. The visual refresh preserves the desktop capabilities merged in `80498c0`.
+
+### Automated checks and packaging
+
+```sh
+ANDROID_HOME=/home/shizheng/Android/Sdk ./gradlew \
+  :composeApp:desktopTest :composeApp:testDebugUnitTest :composeApp:assembleDebug
+./gradlew :composeApp:packageDistributionForCurrentOS :composeApp:createDistributable
+```
+
+Both runs succeeded. **60 desktop/shared tests** and **37 Android unit tests** passed, with zero failures or skips. The Android unit suite runs the common tests against the Android JVM target; there are no instrumented Android tests in this repository. PRs now run these tests and the debug APK build in `Build and test`, in addition to the existing English commit-message check.
+
+Version metadata: product/Gradle/Android `0.2.0`, Android version code **2**, Linux package `0.2.0-1`, macOS bundle/build version **1.2.0** (Compose requires a nonzero major version). The Linux package contains a bundled runtime; the `.deb` was inspected with `dpkg-deb -I` and extracted for a launch check. Build products remain untracked.
+
+### Visual and interaction checks
+
+- The live Kui website was opened, read and captured with BrowserOS neo. The mobile light/dark settings, desktop showcase light and narrow dark reference images were opened and visually inspected alongside their source. See [the ten-issue review and iteration record](visual-review-0.2.0.md).
+- Desktop ran under isolated Xvfb `:103`, at **1280×900** and a **480×820** narrow window. `xdotool` navigated Today, task details, Calendar, Lists, Search, Settings, themes and shortcuts; captures use Pillow/X11. The calendar was changed to month/agenda columns after the initial stretched-grid review, and list cards become a grid on wide content.
+- Desktop quick add (`Ctrl+N`, title entry, `Enter`) and search (`Ctrl+F`) were exercised against isolated sample state. `Ctrl+Enter` completed the opened sample task; after moving focus out of the text field, `Ctrl+Z` restored it, confirmed in persisted state. F1 opened the shortcut dialog. Existing shortcut, undo, transfer, reminder and sync logic remains covered by the 60-test suite.
+- The extracted `.deb` launcher and jpackage app image both opened under a separate Xvfb `:104` with isolated home directories. F11 maximized to **1440×1000**, and Ctrl+Q exited. Skiko emitted the same Xvfb OpenGL fallback warning as earlier releases and rendered normally.
+- API 35 AVD **fin-test**, serial `emulator-5560`, installed the new APK with `adb install -r -t` and launched `dev.kui.tasks/.MainActivity`. `dumpsys package` confirms version name `0.2.0`, version code `2`.
+- Phone review covered **360dp**, approximately **390dp**, and approximately **430dp** widths. Main captures are 1080×2340 at density 443; 360dp uses density 480, 430dp density 402. The initial 1080×1920 pass prompted a tighter calendar/header so the agenda remains discoverable on short screens. Details, proportional date/time fields, the reminder section, subtasks, lists, empty state, Today, upcoming, search, completed and settings were opened and inspected in light and dark. Quick add was also checked with the Android keyboard visible and a task was added.
+- Tablet captures are **1440×2160 at density 320 (720dp)** in the emulator, with the sidebar and centered task dialog. These replace the current tablet images; earlier physical MatePad captures are retained under `screenshots/before-0.2.0/`.
+- Dark Android captures exposed incorrect status-bar icon contrast when the app theme differed from the OS. The system-bar style now follows the selected app theme; the dark captures were repeated and inspected after the fix.
+- No sample screen contains a live sync code. Sync form changes are visual/copy only; production API checks were not repeated.
+
+Current screenshots are in [`screenshots/`](screenshots/). The previous Today, calendar, details, settings and tablet images are in [`screenshots/before-0.2.0/`](screenshots/before-0.2.0/). README now leads with six current phone screens, followed by desktop and tablet views.
+
+### Scope and remaining limits
+
+The refreshed UI uses existing Kui components, `LocalKuiColors`, typography, spacing, radius and motion tokens. There are no new dependencies or Material icons, and the upstream Kui repository was not modified. The Today view remains a deliberately plain task list; the long details form still scrolls on phones. See the [honest visual assessment](visual-review-0.2.0.md#honest-assessment).
+
+Linux and API 35 emulation were exercised locally. Windows/macOS installers are CI builds only, with no physical-machine installation or visual checks; no physical Android device was used for 0.2.0. The existing real-tray, notification click-through, native file chooser and external drag-gesture limitations below remain. Installers remain unsigned/not notarized.
+
+---
+
 ## v0.1.1 desktop package validation
 
 Validated on **2026-12-24 UTC** on Linux x64 with OpenJDK **17.0.21.1** and Xvfb.

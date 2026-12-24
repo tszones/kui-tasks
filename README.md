@@ -17,23 +17,33 @@ Plan today, organize projects, and bring your tasks to another device with a syn
 
 ## Screenshots
 
-Actual Linux desktop captures from the release acceptance run:
+0.2.0 uses Kui's neutral colors, type scale, spacing, surfaces and Lucide-style icons throughout. Phones have generous task rows and a persistent composer; larger screens gain a sidebar, a two-column calendar/agenda, a grid of lists and denser desktop controls. All images below are actual app captures using sample tasks.
 
-![Today view](docs/screenshots/desktop-today.png)
+Android API 35 emulator, about 390dp wide:
 
-| Task details and subtasks | Calendar |
+| Today | Task details | Calendar |
+| --- | --- | --- |
+| ![Today](docs/screenshots/android-today.png) | ![Task details](docs/screenshots/android-task-details.png) | ![Calendar](docs/screenshots/android-calendar.png) |
+
+| Lists | Settings | Dark appearance |
+| --- | --- | --- |
+| ![Lists](docs/screenshots/android-lists.png) | ![Settings](docs/screenshots/android-settings.png) | ![Dark appearance](docs/screenshots/android-today-dark.png) |
+
+Linux desktop, 1280 × 900:
+
+![Desktop Today](docs/screenshots/desktop-today.png)
+
+| Calendar and agenda | Dark settings |
 | --- | --- |
-| ![Task details](docs/screenshots/desktop-task-details.png) | ![Calendar](docs/screenshots/desktop-calendar.png) |
+| ![Desktop calendar](docs/screenshots/desktop-calendar.png) | ![Dark settings](docs/screenshots/desktop-settings-dark.png) |
 
-| Dark appearance and settings | Android (API 35 emulator) |
-| --- | --- |
-| ![Settings in dark mode](docs/screenshots/desktop-settings-dark.png) | ![Android tasks](docs/screenshots/android-today.png) |
-
-Android on a Huawei MatePad (real device):
+Android tablet layout, API 35 emulator at 720dp:
 
 | Upcoming | Task details |
 | --- | --- |
 | ![Tablet upcoming](docs/screenshots/android-tablet-upcoming.png) | ![Tablet task details](docs/screenshots/android-tablet-task-details.png) |
+
+See the [visual review](docs/visual-review-0.2.0.md) for the ten original issues, iteration notes, narrow-screen and dark captures, and [before images](docs/screenshots/before-0.2.0/).
 
 ## Quick start
 
@@ -47,24 +57,24 @@ adb install -r -t composeApp/build/outputs/apk/debug/composeApp-debug.apk
 adb shell am start -n dev.kui.tasks/.MainActivity
 ```
 
-Android 8.0 / API 26 or newer is required. The [v0.1.1 release](https://github.com/tszones/kui-tasks/releases/tag/v0.1.1) includes `KuiTasks-0.1.1-android-debug.apk`, signed with a development key for sideloading. Device installation policies may require confirmation on the device.
+Android 8.0 / API 26 or newer is required. The [v0.2.0 release](https://github.com/tszones/kui-tasks/releases/tag/v0.2.0) includes `KuiTasks-0.2.0-android-debug.apk`, signed with a development key for sideloading. Device installation policies may require confirmation on the device.
 
 ### Desktop
 
-Download the installer for your platform from the [v0.1.1 release](https://github.com/tszones/kui-tasks/releases/tag/v0.1.1):
+Download the installer for your platform from the [v0.2.0 release](https://github.com/tszones/kui-tasks/releases/tag/v0.2.0):
 
-- Linux x64: `KuiTasks-0.1.1-linux-x64.deb`
-- Windows x64: `KuiTasks-0.1.1-windows-x64.msi`
-- macOS x64 (Intel): `KuiTasks-0.1.1-macos-x64.dmg`
-- macOS arm64 (Apple silicon): `KuiTasks-0.1.1-macos-arm64.dmg`
+- Linux x64: `KuiTasks-0.2.0-linux-x64.deb`
+- Windows x64: `KuiTasks-0.2.0-windows-x64.msi`
+- macOS x64 (Intel): `KuiTasks-0.2.0-macos-x64.dmg`
+- macOS arm64 (Apple silicon): `KuiTasks-0.2.0-macos-arm64.dmg`
 
 The installers bundle a Java 17 runtime, so Java does not need to be installed separately.
 
-- Linux: `sudo apt install ./KuiTasks-0.1.1-linux-x64.deb` (or `sudo dpkg -i KuiTasks-0.1.1-linux-x64.deb`), then launch KuiTasks from the applications menu.
+- Linux: `sudo apt install ./KuiTasks-0.2.0-linux-x64.deb` (or `sudo dpkg -i KuiTasks-0.2.0-linux-x64.deb`), then launch KuiTasks from the applications menu.
 - Windows: double-click the `.msi` and launch KuiTasks from the Start menu.
 - macOS: open the `.dmg`, drag KuiTasks to Applications, and launch it.
 
-The v0.1.1 installers are **unsigned and not notarized**:
+The v0.2.0 installers are **unsigned and not notarized**:
 
 - **macOS:** Gatekeeper blocks the first launch. Right-click the app and choose **Open**, or allow it under System Settings → Privacy & Security → Open Anyway. If the app still cannot start, remove the quarantine flag: `xattr -dr com.apple.quarantine /Applications/KuiTasks.app`.
 - **Windows:** SmartScreen may show "Windows protected your PC". Choose **More info** → **Run anyway**. The MSI installs per user and does not require administrator rights.
@@ -83,7 +93,7 @@ GitHub Actions builds the desktop installers and the Android debug APK (`.github
 # composeApp/build/compose/binaries/main/{deb,msi,dmg}/
 ```
 
-Linux x64 was interactively validated for this release: the `.deb` was inspected, extracted, and its launcher and the jpackage app image were started under Xvfb, including the custom Kui title bar, `F11` maximize, and `Ctrl+Q` quit. The Windows and macOS installers are built by CI only and have not been installed or interactively validated; iOS has not been validated. See [desktop package validation](docs/VALIDATION.md#v011-desktop-package-validation).
+Linux x64 was interactively validated for this release: the `.deb` was inspected, extracted, and its launcher and the jpackage app image were started under Xvfb, including the custom Kui title bar, `F11` maximize, and `Ctrl+Q` quit. The Windows and macOS installers are built by CI only and have not been installed or interactively validated; iOS has not been validated. See [0.2.0 validation](docs/VALIDATION.md#v020-visual-refresh-validation).
 
 ### Desktop shortcuts
 
@@ -122,15 +132,16 @@ The shared Kotlin module contains the task store, date parser, sync client, desk
 - [Architecture, persistence, and sync protocol](docs/architecture.md)
 - [UI behavior](docs/ui.md)
 - [Release acceptance results and limitations](docs/VALIDATION.md)
+- [0.2.0 visual decisions and screenshot review](docs/visual-review-0.2.0.md)
 - [Backend deployment and validation](server/VALIDATION.md)
 
 Reproduce the clean Android build and shared/JVM tests:
 
 ```sh
-./gradlew clean :composeApp:assembleDebug :composeApp:desktopTest
+./gradlew clean :composeApp:assembleDebug :composeApp:desktopTest :composeApp:testDebugUnitTest
 ```
 
-The v0.1.0/v0.1.1 release records passed **41 client tests** and **17 production API checks**, plus interactive Linux desktop, API 35 Android emulator, and Huawei MatePad hardware checks. The current desktop additions bring the shared/JVM suite to **60 client tests** (`desktopTest`), including shortcut mapping, reminder scheduling/deduplication, import merge, Markdown export, drag-and-drop handlers, and undo. See [desktop capabilities validation](docs/VALIDATION.md#desktop-capabilities-validation-post-v011) for the Linux Xvfb checks and remaining untested paths (real system tray, OS notification click-through, native file dialog, real external drag gesture, Windows/macOS interactive runs). Repeat rules are stored but do not generate recurring tasks, and Android share-to-app import is not implemented.
+The v0.1.0/v0.1.1 release records passed **41 client tests** and **17 production API checks**, plus interactive Linux desktop, API 35 Android emulator, and Huawei MatePad hardware checks. Version 0.2.0 passes **60 client tests** (`desktopTest`) and **37 Android unit tests** (`testDebugUnitTest`, the shared suite on Android's JVM target), including shortcut mapping, reminder scheduling/deduplication, import merge, Markdown export, drag-and-drop handlers, and undo. See [desktop capabilities validation](docs/VALIDATION.md#desktop-capabilities-validation-post-v011) for the Linux Xvfb checks and remaining untested paths (real system tray, OS notification click-through, native file dialog, real external drag gesture, Windows/macOS interactive runs). Repeat rules are stored but do not generate recurring tasks, and Android share-to-app import is not implemented.
 
 ## Built with Kui
 
